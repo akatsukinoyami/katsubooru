@@ -35,7 +35,7 @@
 			<tr class:opacity-50={!s.enabled}>
 				<td>{s.name}</td>
 				<td>{s.kind}</td>
-				<td class="wide"><a href={s.baseUrl} rel="noreferrer">{s.baseUrl}</a></td>
+				<td class="wide"><a href={s.baseUrl} target="_blank" rel="noreferrer">{s.baseUrl}</a></td>
 				<td><span class="tag" class:tag-off={!s.hasKey}>{s.hasKey ? 'set' : 'none'}</span></td>
 				<td><span class="tag" class:tag-off={!s.enabled}>{s.enabled ? 'on' : 'off'}</span></td>
 				<td><button class="btn btn-ghost btn-sm" onclick={() => open(s)}><Icon name="edit" />Edit</button></td>

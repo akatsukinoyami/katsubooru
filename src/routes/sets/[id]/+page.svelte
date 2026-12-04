@@ -11,7 +11,7 @@
 <p class="mb-3 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
 	{data.items.length} pages
 	{#each data.pools as p, i (i)}
-		· {#if p.url}<a href={p.url} rel="noreferrer" title={p.title} class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>{:else}<span title={p.title}>{p.site}</span>{/if}
+		· {#if p.url}<a href={p.url} target="_blank" rel="noreferrer" title={p.title} class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>{:else}<span title={p.title}>{p.site}</span>{/if}
 	{/each}
 	<MissingPages setId={data.set.id} missing={data.items.filter((i) => i.state === 'missing').length} total={data.items.length} queued={data.set.fetchMissing} canFetch={data.canFetch} />
 </p>

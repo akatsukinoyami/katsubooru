@@ -25,8 +25,8 @@
 		<ul class="text-sm">
 			{#each data.posts as p (p.url)}
 				<li class="flex items-center gap-1">
-					<a href={p.url} rel="noreferrer" class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>
-					{#if p.artistUrl}· <a href={p.artistUrl} rel="noreferrer" class="inline-flex items-center gap-1">{URL.parse(p.artistUrl)?.hostname.replace(/^www\./, '') ?? 'original'}<Icon name="external" size={12} /></a>{/if}
+					<a href={p.url} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>
+					{#if p.artistUrl}· <a href={p.artistUrl} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1">{URL.parse(p.artistUrl)?.hostname.replace(/^www\./, '') ?? 'original'}<Icon name="external" size={12} /></a>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -86,11 +86,11 @@
 			<section class="card mt-4 max-w-3xl">
 				<h2>Artist's commentary</h2>
 				{#if c.title}<h3 class="font-semibold">{c.title}</h3>{/if}
-				{#if c.body}<p class="whitespace-pre-line text-sm">{#each linkParts(c.body) as part, j (j)}{#if part.href}<a href={part.href} rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
+				{#if c.body}<p class="whitespace-pre-line text-sm">{#each linkParts(c.body) as part, j (j)}{#if part.href}<a href={part.href} target="_blank" rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
 				{#if c.titleEn || c.bodyEn}
 					<h3 class="mt-3 text-sm text-zinc-400">Translation</h3>
 					{#if c.titleEn}<p class="font-semibold">{c.titleEn}</p>{/if}
-					{#if c.bodyEn}<p class="whitespace-pre-line text-sm">{#each linkParts(c.bodyEn) as part, j (j)}{#if part.href}<a href={part.href} rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
+					{#if c.bodyEn}<p class="whitespace-pre-line text-sm">{#each linkParts(c.bodyEn) as part, j (j)}{#if part.href}<a href={part.href} target="_blank" rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
 				{/if}
 			</section>
 		{/each}
