@@ -29,3 +29,6 @@ vite.config.ts.timestamp-*
 # Test run leftovers
 /metadata
 *.log
+
+# Local compose (paths, ports): copy from docker-compose.example.yml
+/docker-compose.yml

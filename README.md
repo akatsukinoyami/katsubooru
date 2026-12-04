@@ -12,6 +12,7 @@ See [PLAN.md](PLAN.md) for the design and what comes next.
 
 ```sh
 cp .env.example .env   # set ADMIN_PASSWORD and ORIGIN (the address you open)
+cp docker-compose.example.yml docker-compose.yml   # change paths and ports here; git ignores it
 docker compose up -d --build
 ```
 
