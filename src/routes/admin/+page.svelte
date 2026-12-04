@@ -34,7 +34,7 @@
 							use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') editing = null; }}>
 							<input type="hidden" name="id" value={s.id} />
 							<!-- svelte-ignore a11y_autofocus -->
-							<input class="input" name="query" value={s.query} required autofocus aria-label="Query" />
+							<input class="input min-w-0 flex-1 sm:w-80 sm:flex-none" name="query" value={s.query} required autofocus aria-label="Query" />
 							<button class="btn btn-sm" title="Save; every site checks this query again from the start"><Icon name="save" />Save</button>
 							<button type="button" class="btn btn-ghost btn-sm" onclick={() => (editing = null)}>Cancel</button>
 						</form>
