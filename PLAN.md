@@ -17,7 +17,8 @@ Next, in order:
 1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, done), e621, Moebooru.
 2. pHash + block check, variant sets.
 3. Pools → image sets, set pages.
-4. Notes (translations) overlay.
+4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
+   Left: e621 / Moebooru notes, refresh notes added on the site later.
 5. Tag aliases + merge suggestions page.
 6. User accounts and roles.
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
@@ -138,6 +139,8 @@ Both source posts link to the same `media` row.
 
 - Import pools from Danbooru / e621 / Moebooru with page order.
 - Posts from Gelbooru / rule34 join a set when their hash matches a page in a known pool.
+- Missing pages: if a pool has pages we did not download (the tag search did not catch them),
+  show it on the pool and on its pages ("3 of 12 pages missing"), with a button to fetch them.
 - Manual sets: the user can make a set and set the order.
 - Variant sets: made automatically by the duplicate check (see above). Order = post date.
   A variant can also be a page of a comic: one media can be in many sets.
@@ -145,7 +148,9 @@ Both source posts link to the same `media` row.
 ## Translations
 
 Danbooru, e621 and Moebooru have notes: text boxes with position on the image.
-Save them in the DB. Show them as an overlay later. Do not burn them into the file.
+Save them in the DB (`note` table). Shown as boxes on the image, text on hover. Not burned into the file.
+Artist's commentary (original + translation) is stored on `post`. Posts saved before this are
+backfilled by the worker, 100 per source per minute (`post.meta_at` null = not read yet).
 
 ## Search
 

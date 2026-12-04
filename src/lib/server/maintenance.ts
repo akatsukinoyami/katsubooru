@@ -1,10 +1,10 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { existsSync, rmSync } from 'node:fs';
 import { db, schema } from './db/index.ts';
-import { fetchAndStore, mediaPath, recountTags, thumbPath } from './ingest.ts';
+import { fetchAndStore, mediaPath, recountTags, saveMeta, thumbPath } from './ingest.ts';
 import { ADAPTERS } from './sources/index.ts';
 
-const { media } = schema;
+const { media, post, source } = schema;
 
 /** Media whose file is gone from disk, and media no post points to (e.g. after a source was removed). */
 export function scan() {
@@ -55,4 +55,31 @@ export async function repairQueued() {
 		db.update(media).set({ needsRepair: false }).where(eq(media.id, t.id)).run();
 	}
 	return todo.length;
+}
+
+/** Read commentary and notes for posts saved before we stored them. One batch per source per call. */
+export async function backfillMeta() {
+	for (const src of db.select().from(source).where(eq(source.enabled, true)).all()) {
+		const a = ADAPTERS[src.kind];
+		if (!a.idsQuery) continue;
+		const rows = db.select({ id: post.id, sid: post.sourcePostId }).from(post)
+			.where(and(eq(post.sourceId, src.id), isNull(post.metaAt))).limit(100).all();
+		if (!rows.length) continue;
+		try {
+			const { posts } = await a.fetchAfter(src, a.idsQuery(rows.map((r) => r.sid)), 0);
+			const bySid = new Map(posts.map((p) => [p.id, p]));
+			db.transaction((tx) => {
+				for (const r of rows) {
+					const p = bySid.get(r.sid);
+					if (p?.meta) saveMeta(tx, r.id, p.meta);
+					// Deleted on the site: mark as read, so we do not ask again.
+					else tx.update(post).set({ metaAt: new Date() }).where(eq(post.id, r.id)).run();
+					if (p?.artistUrl) tx.update(post).set({ artistUrl: p.artistUrl }).where(eq(post.id, r.id)).run();
+				}
+			});
+			console.log(`[${src.name}] meta backfill: ${rows.length} posts`);
+		} catch (e) {
+			console.error(`[${src.name}] meta backfill:`, e);
+		}
+	}
 }

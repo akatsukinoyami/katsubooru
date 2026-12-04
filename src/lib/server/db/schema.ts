@@ -71,8 +71,16 @@ export const post = sqliteTable(
 			.references(() => media.id, { onDelete: 'cascade' }),
 		rating: text('rating').$type<Rating>().notNull(),
 		score: integer('score'),
+		// Link to the artist's page (e.g. pixiv.net/artworks/N), else the raw source the site gives.
 		artistUrl: text('artist_url'),
-		postedAt: integer('posted_at', { mode: 'timestamp' })
+		postedAt: integer('posted_at', { mode: 'timestamp' }),
+		// Artist's commentary: original text and the site's translation (empty = none).
+		commentTitle: text('comment_title'),
+		commentBody: text('comment_body'),
+		commentTitleEn: text('comment_title_en'),
+		commentBodyEn: text('comment_body_en'),
+		// When commentary and notes were last read from the site. null = never (worker backfills).
+		metaAt: integer('meta_at', { mode: 'timestamp' })
 	},
 	(t) => [
 		uniqueIndex('post_source_post').on(t.sourceId, t.sourcePostId),
@@ -104,4 +112,21 @@ export const postTag = sqliteTable(
 			.references(() => tag.id, { onDelete: 'cascade' })
 	},
 	(t) => [primaryKey({ columns: [t.postId, t.tagId] }), index('post_tag_tag').on(t.tagId)]
+);
+
+// Translation boxes on the image. x/y/width/height are in pixels of the full image.
+export const note = sqliteTable(
+	'note',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		postId: integer('post_id')
+			.notNull()
+			.references(() => post.id, { onDelete: 'cascade' }),
+		x: integer('x').notNull(),
+		y: integer('y').notNull(),
+		width: integer('width').notNull(),
+		height: integer('height').notNull(),
+		body: text('body').notNull()
+	},
+	(t) => [index('note_post').on(t.postId)]
 );

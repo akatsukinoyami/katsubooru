@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { RATING_LABEL } from '#lib/rating.ts';
 	import Icon from '#lib/components/Icon.svelte';
+	import { linkParts } from '#lib/text.ts';
 
 	let { data } = $props();
 	const m = $derived(data.media);
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
+	let showNotes = $state(true);
+	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 </script>
 
 <div class="flex flex-col-reverse gap-6 md:flex-row">
@@ -22,7 +25,7 @@
 			{#each data.posts as p (p.url)}
 				<li class="flex items-center gap-1">
 					<a href={p.url} rel="noreferrer" class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>
-					{#if p.artistUrl}· <a href={p.artistUrl} rel="noreferrer" class="inline-flex items-center gap-1">original<Icon name="external" size={12} /></a>{/if}
+					{#if p.artistUrl}· <a href={p.artistUrl} rel="noreferrer" class="inline-flex items-center gap-1">{URL.parse(p.artistUrl)?.hostname.replace(/^www\./, '') ?? 'original'}<Icon name="external" size={12} /></a>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -32,7 +35,41 @@
 			<!-- svelte-ignore a11y_media_has_caption -->
 			<video src="/file/{m.id}" controls loop class="max-h-[90vh] max-w-full"></video>
 		{:else}
-			<a href="/file/{m.id}"><img src="/file/{m.id}" alt="Media {m.id}" class="max-h-[90vh] max-w-full" /></a>
+			<div class="relative inline-block">
+				<a href="/file/{m.id}"><img src="/file/{m.id}" alt="Media {m.id}" class="block max-h-[90vh] max-w-full" /></a>
+				{#if showNotes}
+					{#each data.notes as n, i (i)}
+						<!-- Box in % of the image, so it follows the shown size. Text shows on hover or focus. -->
+						<button
+							type="button"
+							class="group absolute cursor-default p-0 text-left border border-yellow-300/70 bg-yellow-100/20 outline-none focus:z-10 hover:z-10"
+							style:left={pct(n.x, m.width)} style:top={pct(n.y, m.height)}
+							style:width={pct(n.width, m.width)} style:height={pct(n.height, m.height)}
+						>
+							<span class="pointer-events-none absolute top-full left-0 mt-1 hidden w-max max-w-xs whitespace-pre-line rounded-md border border-zinc-700 bg-zinc-900 p-2 text-sm text-zinc-100 group-hover:block group-focus:block">{n.body}</span>
+						</button>
+					{/each}
+				{/if}
+			</div>
+			{#if data.notes.length}
+				<p class="mt-1 text-sm">
+					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
+						{showNotes ? 'Hide' : 'Show'} translation notes ({data.notes.length})
+					</button>
+				</p>
+			{/if}
 		{/if}
+		{#each data.commentary as c, i (i)}
+			<section class="card mt-4 max-w-3xl">
+				<h2>Artist's commentary</h2>
+				{#if c.title}<h3 class="font-semibold">{c.title}</h3>{/if}
+				{#if c.body}<p class="whitespace-pre-line text-sm">{#each linkParts(c.body) as part, j (j)}{#if part.href}<a href={part.href} rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
+				{#if c.titleEn || c.bodyEn}
+					<h3 class="mt-3 text-sm text-zinc-400">Translation</h3>
+					{#if c.titleEn}<p class="font-semibold">{c.titleEn}</p>{/if}
+					{#if c.bodyEn}<p class="whitespace-pre-line text-sm">{#each linkParts(c.bodyEn) as part, j (j)}{#if part.href}<a href={part.href} rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
+				{/if}
+			</section>
+		{/each}
 	</section>
 </div>

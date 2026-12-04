@@ -7,9 +7,9 @@ import { normTag } from '../query';
 import { strictest } from '../rating';
 import { ADAPTERS } from './sources';
 import { politeFetch } from './sources/http';
-import type { SitePost, SourceRow } from './sources/types';
+import type { SiteMeta, SitePost, SourceRow } from './sources/types';
 
-const { media, post, tag, postTag } = schema;
+const { media, post, tag, postTag, note } = schema;
 
 export const mediaPath = (sha256: string, ext: string) =>
 	join(MEDIA_DIR, sha256.slice(0, 2), sha256.slice(2, 4), `${sha256}.${ext}`);
@@ -66,6 +66,24 @@ function tagIds(tags: SitePost['tags']): number[] {
 		.onConflictDoNothing()
 		.run();
 	return db.select({ id: tag.id }).from(tag).where(inArray(tag.name, names)).all().map((r) => r.id);
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Replace commentary and notes of one post. Does nothing when the site gives no meta. */
+export function saveMeta(tx: Tx, postId: number, meta: SiteMeta | undefined) {
+	if (!meta) return;
+	const c = meta.commentary;
+	tx.update(post)
+		.set({
+			commentTitle: c?.title || null, commentBody: c?.body || null,
+			commentTitleEn: c?.titleEn || null, commentBodyEn: c?.bodyEn || null,
+			metaAt: new Date()
+		})
+		.where(eq(post.id, postId))
+		.run();
+	tx.delete(note).where(eq(note.postId, postId)).run();
+	if (meta.notes.length) tx.insert(note).values(meta.notes.map((n) => ({ ...n, postId }))).run();
 }
 
 /** Save one site post. Same file from another site (same md5) is linked, not downloaded again. */

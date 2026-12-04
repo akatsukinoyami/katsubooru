@@ -20,13 +20,25 @@ type DanbooruPost = {
 	tag_string_character: string;
 	tag_string_copyright: string;
 	tag_string_meta: string;
+	pixiv_id?: number | null;
+	artist_commentary?: {
+		original_title: string; original_description: string;
+		translated_title: string; translated_description: string;
+	} | null;
+	notes?: { x: number; y: number; width: number; height: number; body: string; is_active: boolean }[];
 };
+
+// `only=` is needed to get commentary and notes in the same request.
+const ONLY = 'id,md5,file_url,file_ext,image_width,image_height,file_size,rating,score,source,pixiv_id,created_at,'
+	+ 'tag_string_general,tag_string_artist,tag_string_character,tag_string_copyright,tag_string_meta,'
+	+ 'artist_commentary,notes';
 
 const TAG_FIELDS = ['general', 'artist', 'character', 'copyright', 'meta'] as const;
 
 export function mapDanbooru(p: DanbooruPost): SitePost | null {
 	// Banned or restricted posts come without file_url/md5.
 	if (!p.file_url || !p.md5) return null;
+	const c = p.artist_commentary;
 	return {
 		id: p.id,
 		md5: p.md5,
@@ -37,11 +49,19 @@ export function mapDanbooru(p: DanbooruPost): SitePost | null {
 		size: p.file_size,
 		rating: p.rating,
 		score: p.score,
-		artistUrl: p.source || null,
+		// The source is often a direct image link that expires; the artwork page does not.
+		artistUrl: p.pixiv_id ? `https://www.pixiv.net/artworks/${p.pixiv_id}` : p.source || null,
 		postedAt: p.created_at ? new Date(p.created_at) : null,
 		tags: TAG_FIELDS.flatMap((type) =>
 			p[`tag_string_${type}`].split(' ').filter(Boolean).map((name) => ({ name, type }))
-		)
+		),
+		meta: {
+			commentary: c
+				? { title: c.original_title, body: c.original_description, titleEn: c.translated_title, bodyEn: c.translated_description }
+				: null,
+			notes: (p.notes ?? []).filter((n) => n.is_active)
+				.map(({ x, y, width, height, body }) => ({ x, y, width, height, body }))
+		}
 	};
 }
 
@@ -69,12 +89,14 @@ export const danbooru: Adapter = {
 		return { ...auth(src), 'User-Agent': `${USER_AGENT} (user #${id})` };
 	},
 	postUrl: (src, id) => new URL(`/posts/${id}`, src.baseUrl).href,
+	idsQuery: (ids) => `id:${ids.join(',')}`,
 	async fetchAfter(src, query, afterId) {
 		const url = new URL('/posts.json', src.baseUrl);
 		url.searchParams.set('tags', query);
 		url.searchParams.set('limit', '200');
 		// page=aN: the posts right after id N (returned newest first).
 		url.searchParams.set('page', `a${afterId}`);
+		url.searchParams.set('only', ONLY);
 		await ensureUserId(src);
 		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src));
 		const raw = (await res.json()) as DanbooruPost[];

@@ -14,6 +14,13 @@ export type SitePost = {
 	artistUrl: string | null;
 	postedAt: Date | null;
 	tags: { name: string; type: string }[];
+	/** Commentary and notes. Undefined = this site does not give them (we keep what we have). */
+	meta?: SiteMeta;
+};
+
+export type SiteMeta = {
+	commentary: { title: string; body: string; titleEn: string; bodyEn: string } | null;
+	notes: { x: number; y: number; width: number; height: number; body: string }[];
 };
 
 export type SourceRow = {
@@ -38,4 +45,6 @@ export type Adapter = {
 	 * `lastId` is the highest id the site returned, also for posts we skip (no file).
 	 */
 	fetchAfter(src: SourceRow, query: string, afterId: number): Promise<{ posts: SitePost[]; lastId: number }>;
+	/** Search query for these post ids, if the site can do it in one request. Used to backfill meta. */
+	idsQuery?(ids: number[]): string;
 };
