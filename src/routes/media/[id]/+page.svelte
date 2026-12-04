@@ -3,13 +3,48 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { linkParts } from '#lib/text.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
+	import { goto } from '$app/navigation';
 
 	let { data } = $props();
 	const m = $derived(data.media);
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	let showNotes = $state(true);
 	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+
+	// Lists under the image. The first one is what arrow keys and the image sides step through.
+	const lists = $derived([
+		...data.sets.map((s) => ({ key: `set${s.id}`, title: '', set: s, ids: s.ids })),
+		{ key: 'variants', title: 'Variants', set: null, ids: data.variants },
+		{ key: 'related', title: 'Related', set: null, ids: data.related }
+	].filter((l) => l.set || l.ids.length));
+	const near = (ids: number[], d: number) => ids[ids.indexOf(m.id) + d];
+	const prev = $derived(lists[0] && near(lists[0].ids, -1));
+	const next = $derived(lists[0] && near(lists[0].ids, 1));
+
+	function onkeydown(e: KeyboardEvent) {
+		const t = e.target as HTMLElement;
+		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+		const to = e.key === 'ArrowLeft' ? prev : e.key === 'ArrowRight' ? next : undefined;
+		if (to) { e.preventDefault(); goto(`/media/${to}`); }
+	}
+
+	// Height of everything under the image, so on a computer the image leaves room for it on the screen.
+	let below = $state(0);
+	// 4.5rem = sticky header + page padding.
+	const maxH = $derived(`calc(100dvh - 4.5rem - ${below}px)`);
+	let strips: HTMLElement | undefined = $state();
+	// Keep the open media in view in long lists.
+	$effect(() => {
+		void m.id;
+		// Only the row scrolls sideways; scrollIntoView would also scroll the page on a phone.
+		for (const el of strips?.querySelectorAll<HTMLElement>('[aria-current="page"]') ?? []) {
+			const row = el.parentElement!;
+			row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.clientWidth) / 2;
+		}
+	});
 </script>
+
+<svelte:window {onkeydown} />
 
 <div class="flex flex-col-reverse gap-6 md:flex-row">
 	<aside class="shrink-0 md:w-64">
@@ -31,21 +66,18 @@
 		</ul>
 	</aside>
 	<section class="min-w-0 flex-1">
-		{#each data.sets as s (s.id)}
-			<nav class="mb-2 flex flex-wrap items-center gap-2 text-sm text-zinc-400" aria-label="Set {s.title}">
-				{#if s.prev}<a href="/media/{s.prev}" class="btn btn-ghost btn-sm" aria-label="Previous page"><Icon name="prev" /></a>{/if}
-				<a href="/sets/{s.id}">{s.title}</a> · page {s.page} of {s.total}
-				{#if s.next}<a href="/media/{s.next}" class="btn btn-ghost btn-sm" aria-label="Next page"><Icon name="next" /></a>{/if}
-				<MissingPages setId={s.id} missing={s.missing} total={s.total} queued={s.queued} canFetch={data.canFetch} />
-			</nav>
-		{/each}
 		{#if isVideo}
 			<!-- Edge to edge on narrow screens (tags are below then): undo the page padding. -->
 			<!-- svelte-ignore a11y_media_has_caption -->
-			<video src="/file/{m.id}" controls loop class="-mx-4 -mt-3 max-h-[90vh] max-w-[calc(100%+2rem)] md:m-0 md:max-w-full"></video>
+			<video src="/file/{m.id}" controls loop style:--max-h={maxH} class="-mx-4 -mt-3 max-h-[90vh] max-w-[calc(100%+2rem)] md:m-0 md:max-h-(--max-h) md:max-w-full"></video>
 		{:else}
 			<div class="relative -mx-4 -mt-3 inline-block md:m-0">
-				<a href="/file/{m.id}"><img src="/file/{m.id}" alt="Media {m.id}" class="block max-h-[90vh] max-w-full" /></a>
+				<a href="/file/{m.id}"><img src="/file/{m.id}" alt="Media {m.id}" style:--max-h={maxH} class="block max-h-[90vh] max-w-full md:max-h-(--max-h)" /></a>
+				<!-- Touch screens: a tap on either side of the image goes forward. Back is the buttons only. -->
+				{#if next}
+					<a href="/media/{next}" class="absolute inset-y-0 left-0 hidden w-1/4 pointer-coarse:block" aria-label="Next"></a>
+					<a href="/media/{next}" class="absolute inset-y-0 right-0 hidden w-1/4 pointer-coarse:block" aria-label="Next"></a>
+				{/if}
 				{#if showNotes}
 					{#each data.notes as n, i (i)}
 						<!-- Box in % of the image, so it follows the shown size. Text shows on hover or focus. -->
@@ -61,26 +93,38 @@
 					{/each}
 				{/if}
 			</div>
-			{#if data.notes.length}
+		{/if}
+		<div bind:clientHeight={below} bind:this={strips}>
+		{#if !isVideo && data.notes.length}
 				<p class="mt-1 text-sm">
 					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
 						{showNotes ? 'Hide' : 'Show'} translation notes ({data.notes.length})
 					</button>
 				</p>
-			{/if}
 		{/if}
-		{#each [{ title: 'Variants', ids: data.variants }, { title: 'Related', ids: data.related }] as group (group.title)}
-			{#if group.ids.length}
-				<section class="mt-4">
-					<h2>{group.title}</h2>
-					<div class="flex flex-wrap gap-2">
-						{#each group.ids as id (id)}
-							<a href="/media/{id}" class="flex size-28 items-center justify-center rounded-md bg-zinc-900"><img src="/thumb/{id}" alt="Media {id}" loading="lazy" class="max-h-full max-w-full" /></a>
-						{/each}
-					</div>
-				</section>
-			{/if}
+		{#each lists as l (l.key)}
+			{@const p = near(l.ids, -1)}
+			{@const n = near(l.ids, 1)}
+			<section class="mt-3">
+				<div class="mb-1 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+					<a href={p ? `/media/${p}` : undefined} class="btn btn-ghost btn-sm" class:opacity-30={!p} aria-disabled={!p} title="Previous" aria-label="Previous"><Icon name="prev" /></a>
+					<a href={n ? `/media/${n}` : undefined} class="btn btn-ghost btn-sm" class:opacity-30={!n} aria-disabled={!n} title="Next" aria-label="Next"><Icon name="next" /></a>
+					{#if l.set}
+						<a href="/sets/{l.set.id}">{l.set.title}</a> · page {l.set.page} of {l.set.total}
+						<MissingPages setId={l.set.id} missing={l.set.missing} total={l.set.total} queued={l.set.queued} canFetch={data.canFetch} />
+					{:else}
+						<h2 class="m-0">{l.title}</h2>
+					{/if}
+				</div>
+				<!-- One row that scrolls sideways: its height never changes, so the image size stays the same. -->
+				<div class="flex gap-2 overflow-x-auto pb-1">
+					{#each l.ids as id (id)}
+						<a href="/media/{id}" aria-current={id === m.id ? 'page' : undefined} class="flex size-20 shrink-0 items-center justify-center rounded-md bg-zinc-900 {id === m.id ? 'ring-2 ring-sky-400' : ''}"><img src="/thumb/{id}" alt="Media {id}" loading="lazy" class="max-h-full max-w-full" /></a>
+					{/each}
+				</div>
+			</section>
 		{/each}
+		</div>
 		{#each data.commentary as c, i (i)}
 			<section class="card mt-4 max-w-3xl">
 				<h2>Artist's commentary</h2>

@@ -314,10 +314,14 @@ const ASPECT = 0.03; // max aspect ratio difference without a site link
 export function variantsOf(m: { id: number; phash: string | null; width: number; height: number }, unsafe: boolean, blacklist: string[]) {
 	const linked = linkedIds(m.id);
 	// shortcut: all hashes from the DB per view. Fine up to ~100k media; keep them in memory when it gets slow.
-	const variants = new Set(m.phash ? nearIds({ ...m, phash: m.phash }, hashed(), linked) : []);
-	const related = [...linked].filter((id) => !variants.has(id));
+	// The worker's group is the same from every member, so the list does not change when you step through it.
+	const group = db.all<{ id: number }>(sql`SELECT id FROM media WHERE variant_of = (SELECT variant_of FROM media WHERE id = ${m.id})`).map((r) => r.id);
+	const variants = new Set([m.id, ...group, ...(m.phash ? nearIds({ ...m, phash: m.phash }, hashed(), linked) : [])]);
+	const related = [m.id, ...[...linked].filter((id) => !variants.has(id))];
 	const show = (ids: number[]) => ids.length ? db.all<{ id: number }>(sql`
 		SELECT m.id FROM media m WHERE m.id IN (${sql.join(ids.map((x) => sql`${x}`), sql`, `)}) AND ${visibleSql(unsafe, blacklist)}
 		ORDER BY (SELECT min(posted_at) FROM post WHERE media_id = m.id), m.id`).map((r) => r.id) : [];
-	return { variants: show([...variants]), related: show(related) };
+	// Both lists hold this media too (the viewer marks it); one item alone is no list.
+	const list = (ids: number[]) => ids.length > 1 ? show(ids) : [];
+	return { variants: list([...variants]), related: list(related) };
 }

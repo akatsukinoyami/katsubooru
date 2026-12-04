@@ -48,18 +48,23 @@ export const load = ({ params, locals, cookies }) => {
 		for (const i of items) inSets.add(i.mediaId);
 		const at = items.findIndex((i) => i.mediaId === media.id);
 		if (at < 0) return [];
-		const okBefore = items.slice(0, at).filter((i) => i.state === 'ok');
 		return [{
 			id: s.id, title: s.title, page: at + 1, total: items.length, queued: !!s.fetchMissing,
 			missing: items.filter((i) => i.state === 'missing').length,
-			prev: okBefore.at(-1)?.mediaId, next: items.slice(at + 1).find((i) => i.state === 'ok')?.mediaId
+			ids: items.flatMap((i) => (i.state === 'ok' && i.mediaId ? [i.mediaId] : []))
 		}];
 	});
 	// CG comics: pages share one background, so pHash finds them "close". A page of the same set is not a variant.
 	const { variants, related } = variantsOf(media, unsafe, blacklist);
 	return {
 		media, sources, tags, commentary, notes, sets,
-		variants: variants.filter((id) => !inSets.has(id)), related: related.filter((id) => !inSets.has(id)),
+		variants: keep(variants, media.id, inSets), related: keep(related, media.id, inSets),
 		canFetch: can(locals, 'admin.subscriptions')
 	};
 };
+
+/** Drops pages of this media's sets (shown in the set list). This media stays; alone it is no list. */
+function keep(ids: number[], self: number, inSets: Set<number | null>) {
+	const left = ids.filter((id) => id === self || !inSets.has(id));
+	return left.length > 1 ? left : [];
+}
