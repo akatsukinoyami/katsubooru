@@ -17,7 +17,16 @@ export const load = ({ params, locals, cookies }) => {
 		.innerJoin(source, eq(source.id, post.sourceId))
 		.where(eq(post.mediaId, media.id))
 		.all();
-	const posts = rows.map(({ post, src }) => ({ site: src.name, url: ADAPTERS[src.kind].postUrl(src, post.sourcePostId), artistUrl: post.artistUrl }));
+	// Booru posts first, then the artist pages they link to. The same artist page from two sites is shown once.
+	const sources = [
+		...rows.map(({ post, src }) => ({ site: src.name, id: String(post.sourcePostId), url: ADAPTERS[src.kind].postUrl(src, post.sourcePostId) })),
+		// Keyed by site + id, so http/https or www variants of one link count once.
+		...new Map(rows.filter((r) => r.post.artistUrl).map(({ post: { artistUrl: url } }) => {
+			const u = URL.parse(url!);
+			const a = { site: u?.hostname.replace(/^www\./, '') ?? 'original', id: u?.pathname.split('/').filter(Boolean).at(-1) ?? url!, url: url! };
+			return [`${a.site} ${a.id}`, a];
+		})).values()
+	];
 	// Same file on two sites often has the same commentary: show it once.
 	const commentary = [...new Map(rows.filter((r) => r.post.commentTitle || r.post.commentBody).map(({ post: p }) => [
 		`${p.commentTitle}\n${p.commentBody}`,
@@ -49,7 +58,7 @@ export const load = ({ params, locals, cookies }) => {
 	// CG comics: pages share one background, so pHash finds them "close". A page of the same set is not a variant.
 	const { variants, related } = variantsOf(media, unsafe, blacklist);
 	return {
-		media, posts, tags, commentary, notes, sets,
+		media, sources, tags, commentary, notes, sets,
 		variants: variants.filter((id) => !inSets.has(id)), related: related.filter((id) => !inSets.has(id)),
 		canFetch: can(locals, 'admin.subscriptions')
 	};

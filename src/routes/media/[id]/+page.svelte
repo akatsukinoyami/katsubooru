@@ -23,10 +23,9 @@
 		<p class="mb-4 text-sm">{m.width}×{m.height}, {m.ext}, {(m.size / 1024 / 1024).toFixed(1)} MB<br />Rating: {RATING_LABEL[m.rating]}</p>
 		<h2>Sources</h2>
 		<ul class="text-sm">
-			{#each data.posts as p (p.url)}
-				<li class="flex items-center gap-1">
-					<a href={p.url} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>
-					{#if p.artistUrl}· <a href={p.artistUrl} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1">{URL.parse(p.artistUrl)?.hostname.replace(/^www\./, '') ?? 'original'}<Icon name="external" size={12} /></a>{/if}
+			{#each data.sources as s (s.url)}
+				<li class="flex min-w-0 items-center gap-1">
+					{s.site}: <a href={s.url} target="_blank" rel="noreferrer" class="inline-flex min-w-0 items-center gap-1"><span class="truncate">{s.id}</span><Icon name="external" size={12} /></a>
 				</li>
 			{/each}
 		</ul>
