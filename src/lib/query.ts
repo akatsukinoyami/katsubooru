@@ -40,3 +40,17 @@ export const BLACKLIST_COOKIE = 'blacklist';
 /** Blacklist cookie: tags split on spaces. Bad or empty input gives []. */
 export const parseBlacklist = (s: string | undefined) =>
 	[...new Set((s ?? '').split(/\s+/).map(normTag).filter(Boolean))];
+
+/**
+ * True when every post `narrow` finds is also found by `wide` (both ways = the same query).
+ * Rule: each OR group of `wide` holds some whole group of `narrow`; `wide`'s other filters are all in `narrow`.
+ * shortcut: tag aliases are not followed, so `cat_ears` and its alias `nekomimi` count as different tags.
+ */
+export function covers(wide: ParsedQuery, narrow: ParsedQuery) {
+	const within = (a: string[], b: string[]) => a.every((x) => b.includes(x));
+	return wide.groups.every((g) => narrow.groups.some((n) => within(n, g)))
+		&& within(wide.exclude, narrow.exclude)
+		&& (!wide.rating || wide.rating === narrow.rating)
+		&& within(wide.sources, narrow.sources)
+		&& within(wide.notSources, narrow.notSources);
+}

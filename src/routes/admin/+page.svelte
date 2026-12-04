@@ -25,6 +25,7 @@
 	<button class="btn"><Icon name="add" />Add</button>
 </form>
 {#if form?.error}<p role="alert" class="mb-3 text-sm text-red-400">{form.error}</p>{/if}
+{#if form?.warning}<p role="status" class="mb-3 text-sm text-amber-400">{form.warning}</p>{/if}
 
 <table class="tbl">
 	<thead><tr>

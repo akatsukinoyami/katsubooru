@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { normTag } from '#lib/query.ts';
+import { covers, normTag, parseQuery } from '#lib/query.ts';
 import { db, schema } from '#lib/server/db/index.ts';
 
 const { subscription, subState } = schema;
@@ -33,11 +33,29 @@ const idOf = async (request: Request) => Number((await request.formData()).get('
 
 const queryOf = (f: FormData) => String(f.get('query') ?? '').split(/\s+/).map(normTag).filter(Boolean).join(' ');
 
+/**
+ * Error text when `query` repeats a subscription or an on one already finds all its posts.
+ * Else the subscriptions it makes pointless (they find nothing new), for a warning.
+ */
+function overlap(query: string, selfId = 0) {
+	const q = parseQuery(query);
+	const others = db.select().from(subscription).where(sql`${subscription.id} != ${selfId}`).all().map((s) => ({ ...s, p: parseQuery(s.query) }));
+	const same = others.find((o) => covers(o.p, q) && covers(q, o.p));
+	if (same) return { error: `"${query}" is the same as the subscription "${same.query}"` };
+	const wider = others.find((o) => o.enabled && covers(o.p, q));
+	if (wider) return { error: `"${wider.query}" already finds every post of "${query}"` };
+	const narrower = others.filter((o) => covers(q, o.p)).map((o) => `"${o.query}"`);
+	return { warning: narrower.length ? `"${query}" also finds every post of ${narrower.join(', ')}. You can delete ${narrower.length > 1 ? "them" : "it"}.` : undefined };
+}
+
 export const actions = {
 	add: async ({ request }) => {
 		const query = queryOf(await request.formData());
 		if (!query) return fail(400, { error: 'Empty query' });
-		db.insert(subscription).values({ query }).onConflictDoNothing().run();
+		const o = overlap(query);
+		if (o.error) return fail(400, { error: o.error });
+		db.insert(subscription).values({ query }).run();
+		return { warning: o.warning };
 	},
 	// New query = new results: every site starts again from id 0. Known posts are not downloaded again.
 	// Sites that refused the old query get a new try; sites turned off by hand stay off.
@@ -46,13 +64,14 @@ export const actions = {
 		const id = Number(f.get('id'));
 		const query = queryOf(f);
 		if (!query) return fail(400, { error: 'Empty query' });
-		if (db.select().from(subscription).where(and(eq(subscription.query, query), sql`${subscription.id} != ${id}`)).get())
-			return fail(400, { error: `"${query}" is already a subscription` });
+		const o = overlap(query, id);
+		if (o.error) return fail(400, { error: o.error });
 		db.transaction((tx) => {
 			tx.update(subscription).set({ query }).where(eq(subscription.id, id)).run();
 			tx.update(subState).set({ maxSeenId: 0, lastCheckAt: null, enabled: sql`enabled OR last_error IS NOT NULL`, lastError: null })
 				.where(eq(subState.subscriptionId, id)).run();
 		});
+		return { warning: o.warning };
 	},
 	// Same star again = clear it.
 	stars: async ({ request }) => {

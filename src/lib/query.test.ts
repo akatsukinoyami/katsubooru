@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseBlacklist, parseQuery } from './query';
+import { covers, parseBlacklist, parseQuery } from './query';
 import { strictest } from './rating';
 
 test('parseQuery: and, not, or, rating', () => {
@@ -22,4 +22,18 @@ test('strictest rating wins', () => {
 test('parseBlacklist', () => {
 	expect(parseBlacklist(' Gore  gore\tsketch ')).toEqual(['gore', 'sketch']);
 	expect(parseBlacklist(undefined)).toEqual([]);
+});
+
+test('covers: same query, wider query, OR groups, filters', () => {
+	const c = (wide: string, narrow: string) => covers(parseQuery(wide), parseQuery(narrow));
+	expect(c('a b', 'b a') && c('b a', 'a b')).toBe(true); // same, any order
+	expect(c('a', 'a b')).toBe(true);
+	expect(c('a b', 'a')).toBe(false);
+	expect(c('{a ~ b}', 'a')).toBe(true);
+	expect(c('a', '{a ~ b}')).toBe(false);
+	expect(c('{a ~ b ~ c}', 'x {a ~ b}')).toBe(true);
+	expect(c('a -x', 'a')).toBe(false);
+	expect(c('a', 'a -x rating:e source:gelbooru')).toBe(true);
+	expect(c('a rating:e', 'a rating:s')).toBe(false);
+	expect(c('a source:danbooru', 'a')).toBe(false);
 });
