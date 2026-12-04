@@ -29,15 +29,14 @@
 				<td data-label="Query"><a href="/?q={encodeURIComponent(s.query)}">{s.query}</a></td>
 				<td class="wide" data-label="Progress"><div>
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
-						<div class="flex items-center gap-1.5">
-							{st.source}: id &gt; {st.maxSeenId}, checked {fmt(st.lastCheckAt)}
-							{#if st.enabled && st.lastError}<span class="inline-flex cursor-help items-center gap-1 text-red-400" title={st.lastError}><Icon name="error" />error</span>{/if}
-							<form method="POST" action="?/toggleSource" use:enhance class="ml-auto">
+						<div class="flex items-center gap-1.5" class:opacity-50={!st.enabled}>
+							<form method="POST" action="?/toggleSource" use:enhance class="contents">
 								<input type="hidden" name="id" value={s.id} /><input type="hidden" name="source" value={st.sourceId} /><input type="hidden" name="on" value={st.enabled ? '0' : '1'} />
-								<button class="btn btn-ghost btn-sm" title="{st.enabled ? 'Stop' : 'Start'} checking {st.source} for this query" aria-label="{st.enabled ? 'Turn off' : 'Turn on'} {st.source}"><Icon name={st.enabled ? 'pause' : 'play'} /></button>
+								<button class="cursor-pointer text-zinc-400 hover:text-zinc-100" title="{st.enabled ? 'Stop' : 'Start'} checking {st.source} for this query" aria-label="{st.enabled ? 'Turn off' : 'Turn on'} {st.source}"><Icon name={st.enabled ? 'pause' : 'play'} size={14} /></button>
 							</form>
+							{st.source}: id &gt; {st.maxSeenId}, checked {fmt(st.lastCheckAt)}
+							{#if st.lastError}<span class="inline-flex cursor-help items-center gap-1 text-red-400" title={st.lastError}><Icon name="error" />error</span>{/if}
 						</div>
-						{#if !st.enabled}<p class="mb-1 text-xs text-amber-400">Off for {st.source}{st.lastError ? `: the site refused this query. ${st.lastError}` : ''}</p>{/if}
 					{:else}
 						<em class="text-zinc-500">waiting for worker</em>
 					{/each}
