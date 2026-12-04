@@ -45,6 +45,9 @@ export async function fetchAndStore(src: SourceRow, p: SitePost) {
 	return { sha256, md5, size: bytes.length };
 }
 
+/** md5 → media id of a download in progress. */
+const downloading = new Map<string, Promise<number>>();
+
 /** Download and store a new file. Returns the media id. */
 async function downloadMedia(src: SourceRow, p: SitePost): Promise<number> {
 	const { sha256, md5, size } = await fetchAndStore(src, p);
@@ -98,7 +101,14 @@ export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'link
 	// post.md5, not media.md5: after a near-duplicate merge the kept file has another md5.
 	const existing = db.select({ id: media.id, rating: media.rating }).from(post).innerJoin(media, eq(media.id, post.mediaId))
 		.where(eq(post.md5, p.md5)).get();
-	const mediaId = existing?.id ?? (await downloadMedia(src, p));
+	// Sites run at the same time: the same file from a second site waits for the first download.
+	const shared = existing ? undefined : downloading.get(p.md5);
+	let mediaId = existing?.id;
+	if (!mediaId) {
+		const job = shared ?? downloadMedia(src, p).finally(() => downloading.delete(p.md5));
+		if (!shared) downloading.set(p.md5, job);
+		mediaId = await job;
+	}
 	const ids = tagIds(p.tags);
 
 	db.transaction((tx) => {
@@ -118,11 +128,10 @@ export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'link
 			.returning({ id: post.id })
 			.all();
 		if (ids.length) tx.insert(postTag).values(ids.map((tagId) => ({ postId: row.id, tagId }))).run();
-		if (existing && existing.rating !== strictest(existing.rating, p.rating)) {
-			tx.update(media).set({ rating: strictest(existing.rating, p.rating) }).where(eq(media.id, mediaId)).run();
-		}
+		const was = existing?.rating ?? (shared && tx.select({ rating: media.rating }).from(media).where(eq(media.id, mediaId)).get()?.rating);
+		if (was && was !== strictest(was, p.rating)) tx.update(media).set({ rating: strictest(was, p.rating) }).where(eq(media.id, mediaId)).run();
 	});
-	return existing ? 'linked' : 'new';
+	return existing || shared ? 'linked' : 'new';
 }
 
 /** Recount tag usage. One query, run after each worker pass. */

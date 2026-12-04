@@ -88,7 +88,10 @@ for (;;) {
 	ensureStates();
 	const due = dueChecks();
 	const since = lastPostId();
-	for (const c of due) await check(c);
+	// Sites at the same time, one after another inside a site (each site keeps its own request pace).
+	await Promise.all([...Map.groupBy(due, (c) => c.src.id).values()].map(async (checks) => {
+		for (const c of checks) await check(c);
+	}));
 	if (due.length) recountTags(mediaSince(since));
 	if (due.length || !existsSync(ALIAS_PAIRS_PATH)) saveAliasPairs();
 	await repairQueued();

@@ -1,0 +1,33 @@
+import { expect, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
+import { db, schema } from './db';
+import { ingest } from './ingest';
+import type { SitePost } from './sources/types';
+
+const { source, media, post } = schema;
+
+test('same file from two sites at the same time: one download, both posts linked, strictest rating', async () => {
+	const p = Bun.spawn(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=64x48', '-frames:v', '1', '-f', 'mjpeg', '-']);
+	const bytes = new Uint8Array(await new Response(p.stdout).arrayBuffer());
+	let hits = 0;
+	const server = Bun.serve({ port: 0, fetch: async () => { hits++; await Bun.sleep(50); return new Response(bytes); } });
+	try {
+		const md5 = new Bun.CryptoHasher('md5').update(bytes).digest('hex');
+		const sites = db.insert(source).values([
+			{ kind: 'gelbooru', name: 'ing1', baseUrl: 'https://i1' }, { kind: 'gelbooru', name: 'ing2', baseUrl: 'https://i2' }
+		]).returning().all();
+		const sitePost = (rating: 'g' | 'e'): SitePost => ({
+			id: 1, md5, fileUrl: `http://localhost:${server.port}/f.jpg`, ext: 'jpg', width: 64, height: 48, size: bytes.length,
+			rating, score: null, artistUrl: null, postedAt: null, parentId: null, tags: []
+		});
+		const res = await Promise.all([ingest(sites[0], sitePost('g')), ingest(sites[1], sitePost('e'))]);
+		expect(res.sort()).toEqual(['linked', 'new']);
+		expect(hits).toBe(1);
+		const rows = db.select({ mediaId: post.mediaId }).from(post).where(eq(post.md5, md5)).all();
+		expect(rows.length).toBe(2);
+		expect(rows[0].mediaId).toBe(rows[1].mediaId);
+		expect(db.select().from(media).where(eq(media.id, rows[0].mediaId)).get()!.rating).toBe('e');
+	} finally {
+		server.stop(true);
+	}
+});
