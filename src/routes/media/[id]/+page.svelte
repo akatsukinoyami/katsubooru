@@ -32,10 +32,11 @@
 	</aside>
 	<section class="min-w-0 flex-1">
 		{#if isVideo}
+			<!-- Edge to edge on narrow screens (tags are below then): undo the page padding. -->
 			<!-- svelte-ignore a11y_media_has_caption -->
-			<video src="/file/{m.id}" controls loop class="max-h-[90vh] max-w-full"></video>
+			<video src="/file/{m.id}" controls loop class="-mx-4 -mt-3 max-h-[90vh] max-w-[calc(100%+2rem)] md:m-0 md:max-w-full"></video>
 		{:else}
-			<div class="relative inline-block">
+			<div class="relative -mx-4 -mt-3 inline-block md:m-0">
 				<a href="/file/{m.id}"><img src="/file/{m.id}" alt="Media {m.id}" class="block max-h-[90vh] max-w-full" /></a>
 				{#if showNotes}
 					{#each data.notes as n, i (i)}

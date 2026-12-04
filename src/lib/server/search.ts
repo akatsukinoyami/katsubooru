@@ -9,6 +9,11 @@ const hasAnyTag = (names: string[]) => sql`EXISTS (
 	SELECT 1 FROM post p JOIN post_tag pt ON pt.post_id = p.id JOIN tag t ON t.id = pt.tag_id
 	WHERE p.media_id = m.id AND t.name IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)}))`;
 
+// Site names are matched like tags: lower case, spaces as `_`.
+const onSite = (name: string) => sql`EXISTS (
+	SELECT 1 FROM post p JOIN source s ON s.id = p.source_id
+	WHERE p.media_id = m.id AND lower(replace(s.name, ' ', '_')) = ${name})`;
+
 export type MediaRow = { id: number; sha256: string; ext: string; rating: Rating; width: number; height: number };
 
 /** `unsafe = false` forces general-only. This is the server-side safe filter, keep it here. */
@@ -18,6 +23,8 @@ export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number): Medi
 	if (q.rating) where.push(sql`m.rating = ${q.rating}`);
 	for (const g of q.groups) where.push(hasAnyTag(g));
 	if (q.exclude.length) where.push(sql`NOT ${hasAnyTag(q.exclude)}`);
+	for (const s of q.sources) where.push(onSite(s));
+	for (const s of q.notSources) where.push(sql`NOT ${onSite(s)}`);
 	return db.all<MediaRow>(sql`
 		SELECT m.id, m.sha256, m.ext, m.rating, m.width, m.height FROM media m
 		WHERE ${sql.join(where, sql` AND `)}
