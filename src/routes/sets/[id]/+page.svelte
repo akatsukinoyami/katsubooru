@@ -8,13 +8,18 @@
 <svelte:head><title>{data.set.title} · KatsuBooru</title></svelte:head>
 
 <h1>{data.set.title}</h1>
-<p class="mb-3 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+<div class="mb-3 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
 	{data.items.length} pages
 	{#each data.pools as p, i (i)}
 		· {#if p.url}<a href={p.url} target="_blank" rel="noreferrer" title={p.title} class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>{:else}<span title={p.title}>{p.site}</span>{/if}
 	{/each}
 	<MissingPages setId={data.set.id} missing={data.items.filter((i) => i.state === 'missing').length} total={data.items.length} queued={data.set.fetchMissing} canFetch={data.canFetch} />
-</p>
+	{#if data.canFetch && data.pools.some((p) => p.handMade)}
+		<form method="POST" action="?/unmake">
+			<button class="btn btn-ghost btn-sm" title="Not a set: make these pictures variants again" aria-label="Undo set"><Icon name="delete" /></button>
+		</form>
+	{/if}
+</div>
 
 <ol class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2">
 	{#each data.items as it, i (i)}

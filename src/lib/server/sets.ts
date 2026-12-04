@@ -166,6 +166,40 @@ export async function syncPools() {
 	}
 }
 
+/** Variant groups of these media go back to "not checked": the worker builds them again (now as a comic or not). */
+function regroup(tx: Tx, ids: number[]) {
+	const list = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+	tx.run(sql`UPDATE media SET variant_of = NULL WHERE id IN (${list})
+		OR variant_of IN (SELECT variant_of FROM media WHERE id IN (${list}) AND variant_of IS NOT NULL)`);
+}
+
+/**
+ * A set made by hand from media in this order (a variant group that is really a comic).
+ * Its pool has a negative id: site pool sync never touches it, and two hand-made sets never clash.
+ */
+export function makeSet(title: string, mediaIds: number[]) {
+	return db.transaction((tx) => {
+		const pages = mediaIds.flatMap((id) => tx.select({ sourceId: post.sourceId, sid: post.sourcePostId, md5: post.md5 })
+			.from(post).where(eq(post.mediaId, id)).orderBy(post.id).limit(1).all());
+		if (pages.length < 2) throw new Error('A set needs at least 2 pages');
+		const [set] = tx.insert(imageSet).values({ title }).returning().all();
+		const [ss] = tx.insert(setSource).values({ setId: set.id, sourceId: pages[0].sourceId, sourceSetId: -set.id, title }).returning().all();
+		tx.insert(setPage).values(pages.map((p, position) => ({ setSourceId: ss.id, position, sourcePostId: p.sid, md5: p.md5 }))).run();
+		regroup(tx, mediaIds);
+		return set.id;
+	});
+}
+
+/** Undo makeSet: the hand-made pool goes; the set too when no site pool is left. Its media become variants again. */
+export function unmakeSet(setId: number) {
+	const ids = pagesOf(setId, sql`1`).flatMap((p) => (p.mediaId ? [p.mediaId] : []));
+	db.transaction((tx) => {
+		tx.delete(setSource).where(and(eq(setSource.setId, setId), sql`${setSource.sourceSetId} < 0`)).run();
+		if (!tx.select().from(setSource).where(eq(setSource.setId, setId)).get()) tx.delete(imageSet).where(eq(imageSet.id, setId)).run();
+		if (ids.length) regroup(tx, ids);
+	});
+}
+
 /** Worker step: download the missing pages of sets where the button was pressed. */
 export async function fetchMissingPages() {
 	const sets = db.select({ id: imageSet.id }).from(imageSet).where(eq(imageSet.fetchMissing, true)).all();

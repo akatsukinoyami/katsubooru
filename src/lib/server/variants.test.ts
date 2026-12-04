@@ -3,7 +3,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { parseQuery } from '../query';
 import { db, schema } from './db';
 import { searchMedia } from './search';
-import { markVariants, variantsOf } from './sets';
+import { makeSet, markVariants, setItems, unmakeSet, variantsOf } from './sets';
 
 const { source, media, post, tag, postTag, imageSet, setSource, setPage } = schema;
 
@@ -42,4 +42,28 @@ test('search shows one picture per variant group and per comic', () => {
 	expect(ids('v_only_b')).toEqual([b]); // its group's first media is not in the results: shown
 	db.delete(media).where(eq(media.id, a)).run();
 	expect(ids('v_common')).toEqual([b, c, d, p1]); // first media gone: the variant shows again
+});
+
+test('a variant group becomes a hand-made set, and back', () => {
+	const [src] = db.insert(source).values({ kind: 'gelbooru', name: 'hs', baseUrl: 'https://hs' }).returning().all();
+	const ids = ['x', 'y', 'z'].map((k, i) => {
+		const [m] = db.insert(media).values({ sha256: `h_${k}`, md5: `h_${k}`, ext: 'jpg', width: 1, height: 1, size: 1, rating: 'g', phash: `abcd1234abcd123${i}` }).returning().all();
+		db.insert(post).values({ sourceId: src.id, sourcePostId: 900 + i, md5: `h_${k}`, mediaId: m.id, rating: 'g', poolsAt: new Date() }).run();
+		return m.id;
+	});
+	markVariants();
+	const groupOf = () => db.select({ v: media.variantOf }).from(media).where(inArray(media.id, ids)).all().map((r) => r.v);
+	expect(groupOf()).toEqual([ids[0], ids[0], ids[0]]);
+
+	const setId = makeSet('hand comic', ids);
+	expect(groupOf()).toEqual([null, null, null]); // the worker regroups them
+	expect(setItems(setId, true, []).map((i) => i.mediaId)).toEqual(ids);
+	markVariants();
+	expect(groupOf()).toEqual([ids[0], ids[0], ids[0]]); // now one comic group
+	expect(searchMedia(parseQuery(''), true, 1).filter((m) => ids.includes(m.id)).map((m) => m.id)).toEqual([ids[0]]);
+
+	unmakeSet(setId);
+	expect(db.select().from(imageSet).where(eq(imageSet.id, setId)).get()).toBeUndefined();
+	expect(groupOf()).toEqual([null, null, null]);
+	expect(() => makeSet('one page', [ids[0]])).toThrow();
 });

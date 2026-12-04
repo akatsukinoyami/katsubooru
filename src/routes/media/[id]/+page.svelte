@@ -5,7 +5,8 @@
 	import MissingPages from '#lib/components/MissingPages.svelte';
 	import { goto } from '$app/navigation';
 
-	let { data } = $props();
+	let { data, form } = $props();
+	let naming = $state(false);
 	const m = $derived(data.media);
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	let showNotes = $state(true);
@@ -113,6 +114,19 @@
 						<MissingPages setId={l.set.id} missing={l.set.missing} total={l.set.total} queued={l.set.queued} canFetch={data.canFetch} />
 					{:else}
 						<h2 class="m-0">{l.title}</h2>
+						{#if l.key === 'variants' && data.canFetch}
+							{#if naming}
+								<form method="POST" action="?/makeSet" class="flex items-center gap-1">
+									<!-- svelte-ignore a11y_autofocus -->
+									<input class="input input-sm" name="title" required autofocus placeholder="Set title" aria-label="Set title" />
+									<button class="btn btn-sm" title="Make a set of these pictures" aria-label="Make a set of these pictures"><Icon name="sets" /></button>
+									<button type="button" class="btn btn-ghost btn-sm" onclick={() => (naming = false)} title="Cancel" aria-label="Cancel"><Icon name="close" /></button>
+								</form>
+							{:else}
+								<button type="button" class="btn btn-ghost btn-sm" onclick={() => (naming = true)} title="These are pages of one comic: make a set" aria-label="Make a set"><Icon name="sets" /></button>
+							{/if}
+						{/if}
+						{#if form?.error}<span role="alert" class="text-red-400">{form.error}</span>{/if}
 					{/if}
 				</div>
 				<!-- One row that scrolls sideways: its height never changes, so the image size stays the same. -->

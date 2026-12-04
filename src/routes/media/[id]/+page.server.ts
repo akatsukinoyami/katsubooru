@@ -1,9 +1,10 @@
+import { error, fail, redirect } from '@sveltejs/kit';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '#lib/server/db/index.ts';
 import { viewableMedia } from '#lib/server/media.ts';
 import { can } from '#lib/server/perms.ts';
 import { ADAPTERS } from '#lib/server/sources/index.ts';
-import { setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts';
+import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts';
 import { BLACKLIST_COOKIE, parseBlacklist } from '#lib/query.ts';
 import { noteText } from '#lib/text.ts';
 
@@ -68,3 +69,15 @@ function keep(ids: number[], self: number, inSets: Set<number | null>) {
 	const left = ids.filter((id) => id === self || !inSets.has(id));
 	return left.length > 1 ? left : [];
 }
+
+export const actions = {
+	// The whole variant group (every rating, no blacklist) becomes one set, in the list order.
+	makeSet: async ({ params, locals, request }) => {
+		if (!can(locals, 'admin.subscriptions')) error(403, 'Forbidden');
+		const title = String((await request.formData()).get('title') ?? '').trim();
+		if (!title) return fail(400, { error: 'Title is empty' });
+		const ids = variantsOf(viewableMedia(params.id, locals), true, []);
+		if (ids.length < 2) return fail(400, { error: 'No variants to make a set of' });
+		redirect(303, `/sets/${makeSet(title, ids)}`);
+	}
+};
