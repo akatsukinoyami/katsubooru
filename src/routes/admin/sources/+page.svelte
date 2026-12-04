@@ -22,7 +22,7 @@
 			<label class={field}>Kind <select class="input" name="kind" value={s.kind}>{#each data.kinds as k (k)}<option>{k}</option>{/each}</select></label>
 			<label class={field}>Name <input class="input" name="name" value={s.name} /></label>
 			<label class={field}>Base URL <input class="input" name="baseUrl" value={s.baseUrl} required /></label>
-			<label class={field}>API login (username, not id) <input class="input" name="apiUser" value={s.apiUser ?? ''} autocomplete="off" /></label>
+			<label class={field}>{data.userLabels[s.kind] ?? 'API user'} <input class="input" name="apiUser" value={s.apiUser ?? ''} autocomplete="off" /></label>
 			<label class={field}>API key <input class="input" name="apiKey" type="password" autocomplete="off" placeholder={s.hasKey ? 'set (leave empty to keep)' : 'not set'} /></label>
 			{#if s.hasKey}<label class={check}><input type="checkbox" name="clearKey" /> Remove key</label>{/if}
 			<label class={check}><input type="checkbox" name="enabled" checked={s.enabled} /> Enabled</label>

@@ -61,6 +61,7 @@ async function ensureUserId(src: SourceRow) {
 // docs/sources/danbooru.md: global read limit 10 req/s for bursts, ~1 req/s for long sessions.
 export const danbooru: Adapter = {
 	minIntervalMs: 1000,
+	apiUserLabel: 'API login (username, not id)',
 	headers(src): Record<string, string> {
 		const id = userIds.get(userKey(src));
 		if (!src.apiUser || !src.apiKey || id === undefined) return {};

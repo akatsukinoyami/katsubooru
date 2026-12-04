@@ -14,7 +14,7 @@ Maintenance (`/admin/maintenance`): delete records whose file is missing, delete
 post, queue missing files for the worker to download again (`media.needs_repair`).
 
 Next, in order:
-1. More sources: Gelbooru, rule34 (API key), e621, Moebooru.
+1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, written, waits for a live test with a key), e621, Moebooru.
 2. pHash + block check, variant sets.
 3. Pools → image sets, set pages.
 4. Notes (translations) overlay.

@@ -18,7 +18,7 @@ export type SitePost = {
 
 export type SourceRow = {
 	id: number;
-	kind: 'danbooru';
+	kind: 'danbooru' | 'gelbooru';
 	baseUrl: string;
 	apiUser: string | null;
 	apiKey: string | null;
@@ -27,6 +27,8 @@ export type SourceRow = {
 export type Adapter = {
 	/** Pause between requests to this site, from the site's API rules (see docs/sources/). */
 	minIntervalMs: number;
+	/** What the admin types into "API user": sites differ (login name vs numeric id). */
+	apiUserLabel: string;
 	/** Extra request headers, e.g. auth and a User-Agent the site asks for. */
 	headers(src: SourceRow): Record<string, string>;
 	/** Link to the post page on the site. */

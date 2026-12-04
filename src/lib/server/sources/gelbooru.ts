@@ -1,0 +1,125 @@
+import { parseRating } from '../../rating';
+import type { Rating } from '../db/schema';
+import { politeFetch } from './http';
+import type { Adapter, SitePost, SourceRow } from './types';
+
+// One adapter for the Gelbooru "dapi" API: gelbooru.com and api.rule34.xxx. See docs/sources/gelbooru.md.
+// Gelbooru answers {"@attributes":…, "post":[…]}, rule34 a plain array. Field names differ a little too.
+type DapiPost = {
+	id: number;
+	md5?: string; // gelbooru
+	hash?: string; // rule34
+	file_url?: string;
+	image?: string;
+	width: number;
+	height: number;
+	rating: string;
+	score: number | null;
+	source?: string;
+	created_at?: string;
+	tags: string;
+	tag_info?: { tag: string; type: string | number }[]; // rule34 with fields=tag_info
+};
+
+// Gelbooru tag type numbers; rule34 tag_info may give the words instead.
+const TAG_TYPES: Record<string, string> = {
+	0: 'general', 1: 'artist', 3: 'copyright', 4: 'character', 5: 'meta',
+	general: 'general', artist: 'artist', copyright: 'copyright', character: 'character', metadata: 'meta', meta: 'meta'
+};
+
+// Gelbooru sends some tag names HTML-escaped (e.g. `&#039;`).
+const unescape = (s: string) =>
+	s.replace(/&(amp|quot|lt|gt|#0?39);/g, (_, e: string) => ({ amp: '&', quot: '"', lt: '<', gt: '>' })[e] ?? "'");
+
+const API_PAGE = 100; // the documented default; rule34 allows 1000 but one size keeps it simple
+
+function rating(raw: string): Rating {
+	// Old-style "safe" (rule34) covers what Danbooru now calls general AND sensitive. Keep it out of the anonymous view.
+	if (raw === 'safe') return 's';
+	return parseRating(raw) ?? 'e';
+}
+
+export function mapDapi(p: DapiPost, typeOf: (name: string) => string): SitePost | null {
+	const md5 = p.md5 ?? p.hash;
+	if (!p.file_url || !md5) return null;
+	const ext = (p.image ?? p.file_url).split('.').pop()!.toLowerCase();
+	return {
+		id: p.id,
+		md5,
+		fileUrl: p.file_url,
+		ext,
+		width: p.width,
+		height: p.height,
+		size: 0, // not in the API; the real size is measured on download
+		rating: rating(p.rating),
+		score: p.score,
+		artistUrl: p.source || null,
+		postedAt: p.created_at ? new Date(p.created_at) : null,
+		tags: unescape(p.tags).split(' ').filter(Boolean).map((name) => ({ name, type: typeOf(name) }))
+	};
+}
+
+/** Parse a dapi answer. Errors come as a 200 with a JSON string ("Missing authentication…"). */
+async function readJson<T>(res: Response): Promise<T | null> {
+	const text = (await res.text()).trim();
+	if (!text) return null;
+	const v = JSON.parse(text);
+	if (typeof v === 'string') throw new Error(v);
+	return v as T;
+}
+
+// Tag types do not come with gelbooru posts. Looked up once per name and kept for the process.
+// shortcut: in-memory only, so each worker restart looks up the tags again. Store in the tag table if that gets slow.
+const knownTypes = new Map<string, string>();
+
+async function lookupTypes(src: SourceRow, names: string[]) {
+	const todo = [...new Set(names)].filter((n) => !knownTypes.has(n));
+	for (let i = 0; i < todo.length; i += API_PAGE) {
+		const batch = todo.slice(i, i + API_PAGE);
+		const res = await politeFetch(src.id, gelbooru.minIntervalMs, apiUrl(src, 'tag', { names: batch.join(' '), limit: String(API_PAGE) }));
+		const data = await readJson<{ tag?: { name: string; type: number }[] }>(res);
+		for (const t of data?.tag ?? []) knownTypes.set(unescape(t.name), TAG_TYPES[t.type] ?? 'general');
+		for (const n of batch) if (!knownTypes.has(n)) knownTypes.set(n, 'general');
+	}
+}
+
+function apiUrl(src: SourceRow, s: 'post' | 'tag', params: Record<string, string>) {
+	const url = new URL('/index.php', src.baseUrl);
+	url.search = new URLSearchParams({ page: 'dapi', s, q: 'index', json: '1', ...params }).toString();
+	// Both sites take the key as URL params only. politeFetch errors log the path, not the query.
+	if (src.apiUser && src.apiKey) {
+		url.searchParams.set('user_id', src.apiUser);
+		url.searchParams.set('api_key', src.apiKey);
+	}
+	return url;
+}
+
+// No published rate limit on either site. 1 req/s, same as the Danbooru long-session advice.
+export const gelbooru: Adapter = {
+	minIntervalMs: 1000,
+	apiUserLabel: 'API user id (number, from account options)',
+	headers: () => ({}),
+	// rule34's API host is api.rule34.xxx; its post pages live on rule34.xxx.
+	postUrl: (src, id) => {
+		const u = new URL('/index.php', src.baseUrl);
+		u.hostname = u.hostname.replace(/^api\./, '');
+		u.search = `page=post&s=view&id=${id}`;
+		return u.href;
+	},
+	async fetchAfter(src, query, afterId) {
+		const url = apiUrl(src, 'post', {
+			tags: `${query} id:>${afterId} sort:id:asc`,
+			limit: String(API_PAGE),
+			fields: 'tag_info' // rule34 only; gelbooru ignores it
+		});
+		const data = await readJson<DapiPost[] | { post?: DapiPost[] }>(await politeFetch(src.id, gelbooru.minIntervalMs, url));
+		const raw = (Array.isArray(data) ? data : data?.post) ?? [];
+		const inline = new Map(raw.flatMap((p) => p.tag_info ?? []).map((t) => [unescape(t.tag), TAG_TYPES[t.type] ?? 'general']));
+		if (!inline.size) await lookupTypes(src, raw.flatMap((p) => unescape(p.tags).split(' ').filter(Boolean)));
+		const typeOf = (n: string) => inline.get(n) ?? knownTypes.get(n) ?? 'general';
+		return {
+			posts: raw.map((p) => mapDapi(p, typeOf)).filter((p): p is SitePost => p !== null),
+			lastId: raw.reduce((m, p) => Math.max(m, p.id), afterId)
+		};
+	}
+};

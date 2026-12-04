@@ -8,7 +8,8 @@ const { source } = schema;
 export const load = () => ({
 	// API keys never go to the browser, only whether one is set.
 	sources: db.select().from(source).all().map(({ apiKey, ...s }) => ({ ...s, hasKey: !!apiKey })),
-	kinds: Object.keys(ADAPTERS)
+	kinds: Object.keys(ADAPTERS),
+	userLabels: Object.fromEntries(Object.entries(ADAPTERS).map(([k, a]) => [k, a.apiUserLabel]))
 });
 
 function readForm(f: FormData) {
