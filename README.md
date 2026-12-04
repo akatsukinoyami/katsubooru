@@ -1,4 +1,4 @@
-# booru-mirror
+# KatsuBooru
 
 Self-hosted mirror of booru sites (Danbooru first) by tag subscriptions.
 A web portal to search and view, an admin area for sources and subscriptions,

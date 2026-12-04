@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "20261204-booru-mirror",
+      "name": "katsubooru",
       "dependencies": {
         "drizzle-orm": "^0.45.4",
       },

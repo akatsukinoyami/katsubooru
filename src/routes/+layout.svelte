@@ -11,11 +11,11 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>booru-mirror</title>
+	<title>KatsuBooru</title>
 </svelte:head>
 
 <header class="sticky top-0 z-20 flex items-center gap-1 border-b border-zinc-800 bg-zinc-900 px-4 py-2">
-	<strong class="mr-2 text-zinc-100">booru-mirror</strong>
+	<a href="/" class="mr-2 flex items-center gap-2 no-underline"><img src={favicon} alt="" class="size-6" /><strong class="text-zinc-100">KatsuBooru</strong></a>
 	<a href="/" class={tab(page.url.pathname === '/' || page.url.pathname.startsWith('/media'))}><Icon name="search" />Search</a>
 	{#if data.isAdmin}
 		<a href="/admin" class={tab(page.url.pathname.startsWith('/admin'))}><Icon name="settings" />Admin</a>

@@ -2,14 +2,14 @@
 services:
   web:
     build: .
-    image: booru-mirror
+    image: katsubooru
     command: bun build/index.js
     env_file: .env
     ports: ['3000:3000']
     volumes: ['./data:/app/data']
     restart: unless-stopped
   worker:
-    image: booru-mirror
+    image: katsubooru
     pull_policy: never
     depends_on: [web]
     command: bun src/worker.ts

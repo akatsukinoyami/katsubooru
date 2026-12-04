@@ -1,4 +1,4 @@
-# booru-mirror — plan
+# KatsuBooru — plan
 
 Background service. It mirrors images and videos from booru sites by tag subscriptions.
 Status: step 1 done (see below).

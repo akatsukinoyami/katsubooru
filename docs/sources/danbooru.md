@@ -14,8 +14,8 @@ Notes taken 2026-12-04. Check the pages again when something breaks.
 - Basic auth `Authorization: Basic base64(login:api_key)`, or URL params `login=…&api_key=…`.
   We use Basic auth so the key is not in URLs and logs.
 - User-Agent: the site wants a unique one with the user, e.g. `MyBot/1.0 (user #id)`.
-  No browser UA, no library default UA. We send `booru-mirror/0.1 (user #<id>)`;
-  the id comes from `/profile.json` once per login. Without a key: `booru-mirror/0.1`.
+  No browser UA, no library default UA. We send `KatsuBooru/0.1 (user #<id>)`;
+  the id comes from `/profile.json` once per login. Without a key: `KatsuBooru/0.1`.
 
 ## Rate limits
 
