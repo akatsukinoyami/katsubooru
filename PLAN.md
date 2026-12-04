@@ -14,14 +14,14 @@ Maintenance (`/admin/maintenance`): delete records whose file is missing, delete
 post, queue missing files for the worker to download again (`media.needs_repair`).
 
 Next, in order:
-1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, done), e621, Moebooru.
+1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, done), e621 (done), Moebooru.
 2. pHash + variants. Done: pHash per media (worker), "Variants" and "Related" on the media page.
    Left: block check, merge of near-same files (now never merged, only shown as variants).
-3. Pools → image sets. Done for Danbooru (series only): `/sets`, set page, page bar on media,
+3. Pools → image sets. Done for Danbooru and e621 (series only): `/sets`, set page, page bar on media,
    missing pages + "Fetch missing pages", pools from several sites merged into one set.
-   Left: e621 / Moebooru pools (with their adapters), manual sets.
+   Left: Moebooru pools (with its adapter), manual sets.
 4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
-   Gelbooru / rule34 notes done too. Left: e621 / Moebooru notes (with their adapters),
+   Gelbooru / rule34 / e621 notes done too. Left: Moebooru notes (with its adapter),
    refresh notes added on the site later.
 5. Tag aliases + merge suggestions page.
 6. User accounts and roles.
@@ -101,7 +101,7 @@ API notes per site: `docs/sources/<site>.md`. Rate limits live in the adapter co
 | Danbooru | JSON | optional | `/counts/posts.json` | yes | yes, in the post with `only=notes` | md5 |
 | Gelbooru | dapi XML/JSON | required now | `count` attr | no in API | yes, XML, 1 req/post, `has_notes` | md5 |
 | rule34.xxx | dapi (Gelbooru-like) | required now | `count` attr | no | yes, same as Gelbooru | md5 |
-| e621 | JSON | optional | — | yes | yes, `/notes.json?search[post_id]=1,2`, `has.notes` | md5 |
+| e621 | JSON | optional | — | yes, via post `pools[]` | yes, `/notes.json?search[post_id]=1,2`, `has.notes` | md5 |
 | yande.re / Konachan | Moebooru JSON | no | — | yes | yes, `/note.json?post_id=N` (1 post), `last_noted_at` | md5 |
 
 Each source = one small adapter: `search(tags, after_id)`, `pools(post)`, `notes(post)`.

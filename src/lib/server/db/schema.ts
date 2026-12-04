@@ -7,7 +7,7 @@ const now = () => new Date();
 
 export const source = sqliteTable('source', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
-	kind: text('kind').$type<'danbooru' | 'gelbooru'>().notNull(),
+	kind: text('kind').$type<'danbooru' | 'gelbooru' | 'e621'>().notNull(),
 	name: text('name').notNull(),
 	baseUrl: text('base_url').notNull(),
 	enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
