@@ -1,7 +1,7 @@
 import { parseRating } from '../../rating';
 import type { Rating } from '../db/schema';
 import { politeFetch } from './http';
-import type { Adapter, SitePost, SourceRow } from './types';
+import type { Adapter, SiteMeta, SitePost, SourceRow } from './types';
 
 // One adapter for the Gelbooru "dapi" API: gelbooru.com and api.rule34.xxx. See docs/sources/gelbooru.md.
 // Gelbooru answers {"@attributes":…, "post":[…]}, rule34 a plain array. Field names differ a little too.
@@ -19,6 +19,7 @@ type DapiPost = {
 	created_at?: string;
 	tags: string;
 	tag_info?: { tag: string; type: string | number }[]; // rule34 with fields=tag_info
+	has_notes?: string | boolean; // gelbooru "true"/"false", rule34 true/false
 };
 
 // Gelbooru tag type numbers; rule34 tag_info may give the words instead.
@@ -83,7 +84,7 @@ async function lookupTypes(src: SourceRow, names: string[]) {
 	}
 }
 
-function apiUrl(src: SourceRow, s: 'post' | 'tag', params: Record<string, string>) {
+function apiUrl(src: SourceRow, s: 'post' | 'tag' | 'note', params: Record<string, string>) {
 	const url = new URL('/index.php', src.baseUrl);
 	url.search = new URLSearchParams({ page: 'dapi', s, q: 'index', json: '1', ...params }).toString();
 	// Both sites take the key as URL params only. politeFetch errors log the path, not the query.
@@ -94,12 +95,27 @@ function apiUrl(src: SourceRow, s: 'post' | 'tag', params: Record<string, string
 	return url;
 }
 
+/** Parse the note list. Notes come as XML only: the API ignores json=1 for them. */
+export function parseNotesXml(xml: string): SiteMeta['notes'] {
+	return [...xml.matchAll(/<note\s([^>]*?)\/?>/g)]
+		.map((m) => Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(([, k, v]) => [k, unescape(v)])))
+		.filter((a) => a.is_active === 'true')
+		.map((a) => ({ x: +a.x, y: +a.y, width: +a.width, height: +a.height, body: a.body ?? '' }));
+}
+
+async function fetchNotes(src: SourceRow, postId: number) {
+	const res = await politeFetch(src.id, gelbooru.minIntervalMs, apiUrl(src, 'note', { post_id: String(postId) }));
+	return parseNotesXml(await res.text());
+}
+
 // No published rate limit on either site. 1 req/s, same as the Danbooru long-session advice.
 export const gelbooru: Adapter = {
 	minIntervalMs: 1000,
 	apiUserLabel: 'API user id (number, from account options)',
 	headers: () => ({}),
 	// rule34's API host is api.rule34.xxx; its post pages live on rule34.xxx.
+	// The API has no "many ids" query ({id:1 ~ id:2} gives nothing), so one id per query.
+	idsQueries: (ids) => ids.map((id) => `id:${id}`),
 	postUrl: (src, id) => {
 		const u = new URL('/index.php', src.baseUrl);
 		u.hostname = u.hostname.replace(/^api\./, '');
@@ -117,8 +133,16 @@ export const gelbooru: Adapter = {
 		const inline = new Map(raw.flatMap((p) => p.tag_info ?? []).map((t) => [unescape(t.tag), TAG_TYPES[t.type] ?? 'general']));
 		if (!inline.size) await lookupTypes(src, raw.flatMap((p) => unescape(p.tags).split(' ').filter(Boolean)));
 		const typeOf = (n: string) => inline.get(n) ?? knownTypes.get(n) ?? 'general';
+		const posts: SitePost[] = [];
+		for (const r of raw) {
+			const p = mapDapi(r, typeOf);
+			if (!p) continue;
+			// One extra request, only for posts that have notes. No commentary on these sites.
+			p.meta = { commentary: null, notes: String(r.has_notes) === 'true' ? await fetchNotes(src, r.id) : [] };
+			posts.push(p);
+		}
 		return {
-			posts: raw.map((p) => mapDapi(p, typeOf)).filter((p): p is SitePost => p !== null),
+			posts,
 			lastId: raw.reduce((m, p) => Math.max(m, p.id), afterId)
 		};
 	}

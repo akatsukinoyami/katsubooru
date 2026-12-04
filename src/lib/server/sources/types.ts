@@ -45,6 +45,6 @@ export type Adapter = {
 	 * `lastId` is the highest id the site returned, also for posts we skip (no file).
 	 */
 	fetchAfter(src: SourceRow, query: string, afterId: number): Promise<{ posts: SitePost[]; lastId: number }>;
-	/** Search query for these post ids, if the site can do it in one request. Used to backfill meta. */
-	idsQuery?(ids: number[]): string;
+	/** Search queries that return these post ids. Used to backfill meta. */
+	idsQueries?(ids: number[]): string[];
 };

@@ -18,7 +18,8 @@ Next, in order:
 2. pHash + block check, variant sets.
 3. Pools → image sets, set pages.
 4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
-   Left: e621 / Moebooru notes, refresh notes added on the site later.
+   Gelbooru / rule34 notes done too. Left: e621 / Moebooru notes (with their adapters),
+   refresh notes added on the site later.
 5. Tag aliases + merge suggestions page.
 6. User accounts and roles.
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
@@ -94,11 +95,11 @@ API notes per site: `docs/sources/<site>.md`. Rate limits live in the adapter co
 
 | Site | API | Key | Count | Sets (pools) | Translations (notes) | Hash |
 |---|---|---|---|---|---|---|
-| Danbooru | JSON | optional | `/counts/posts.json` | yes | yes | md5 |
-| Gelbooru | dapi XML/JSON | required now | `count` attr | no in API | no | md5 |
-| rule34.xxx | dapi (Gelbooru-like) | required now | `count` attr | no | no | md5 |
-| e621 | JSON | optional | — | yes | yes | md5 |
-| yande.re / Konachan | Moebooru JSON | no | — | yes | yes | md5 |
+| Danbooru | JSON | optional | `/counts/posts.json` | yes | yes, in the post with `only=notes` | md5 |
+| Gelbooru | dapi XML/JSON | required now | `count` attr | no in API | yes, XML, 1 req/post, `has_notes` | md5 |
+| rule34.xxx | dapi (Gelbooru-like) | required now | `count` attr | no | yes, same as Gelbooru | md5 |
+| e621 | JSON | optional | — | yes | yes, `/notes.json?search[post_id]=1,2`, `has.notes` | md5 |
+| yande.re / Konachan | Moebooru JSON | no | — | yes | yes, `/note.json?post_id=N` (1 post), `last_noted_at` | md5 |
 
 Each source = one small adapter: `search(tags, after_id)`, `pools(post)`, `notes(post)`.
 

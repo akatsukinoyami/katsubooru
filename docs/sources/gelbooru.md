@@ -48,3 +48,11 @@ rule34: "API limits may be changed at any time." The adapter waits 1 s between r
 Both sites with a key: `id:>N sort:id:asc` works, answer shapes as above, tag types come through
 (gelbooru via the tag endpoint, rule34 via `tag_info`). rule34 has no `general` rating, so
 `rating:general` finds nothing there.
+
+## Notes (translations)
+
+`/index.php?page=dapi&s=note&q=index&post_id=N`. XML only: `json=1` is ignored (checked on both
+sites, `Content-Type: text/xml`). One post per request. Each `<note>` has `x y width height
+is_active body`; `body` is escaped HTML. Posts have `has_notes` (Gelbooru `"true"`, rule34 `true`),
+so we ask only for posts that have notes. No artist commentary in the API.
+`{id:1 ~ id:2}` returns nothing on Gelbooru, so backfill asks `id:N` one post at a time.

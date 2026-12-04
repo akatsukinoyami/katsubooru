@@ -46,7 +46,8 @@
 							style:left={pct(n.x, m.width)} style:top={pct(n.y, m.height)}
 							style:width={pct(n.width, m.width)} style:height={pct(n.height, m.height)}
 						>
-							<span class="pointer-events-none absolute top-full left-0 mt-1 hidden w-max max-w-xs whitespace-pre-line rounded-md border border-zinc-700 bg-zinc-900 p-2 text-sm text-zinc-100 group-hover:block group-focus:block">{n.body}</span>
+							<!-- Open towards the image centre, so the text stays on the page. -->
+							<span class="pointer-events-none absolute hidden {n.x + n.width / 2 > m.width / 2 ? 'right-0' : 'left-0'} {n.y + n.height / 2 > m.height / 2 ? 'bottom-full mb-1' : 'top-full mt-1'} w-max max-w-xs whitespace-pre-line rounded-md border border-zinc-700 bg-zinc-900 p-2 text-sm text-zinc-100 group-hover:block group-focus:block">{n.body}</span>
 						</button>
 					{/each}
 				{/if}

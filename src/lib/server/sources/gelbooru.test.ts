@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mapDapi } from './gelbooru';
+import { mapDapi, parseNotesXml } from './gelbooru';
 
 test('gelbooru post: md5, escaped tags, rating words, date', () => {
 	const p = mapDapi(
@@ -16,4 +16,12 @@ test('rule34 post: hash field, old "safe" is not general, no file = skip', () =>
 	const base = { id: 7, hash: 'def', width: 1, height: 1, score: null, tags: 'a' };
 	expect(mapDapi({ ...base, file_url: 'https://x/def.jpg', rating: 'safe' }, () => 'general')).toMatchObject({ md5: 'def', rating: 's', postedAt: null });
 	expect(mapDapi({ ...base, rating: 'explicit' }, () => 'general')).toBeNull();
+});
+
+test('parseNotesXml: active notes, attributes unescaped', () => {
+	const xml = '<notes type="array"><note is_active="true" x="95" y="10" width="20" height="177" '
+		+ 'body="&lt;div style=&quot;a&quot;&gt;Hi &amp;amp; bye&lt;br /&gt;x&lt;/div&gt;" id="1"/>'
+		+ '<note is_active="false" x="1" y="1" width="1" height="1" body="old" id="2"/></notes>';
+	expect(parseNotesXml(xml)).toEqual([{ x: 95, y: 10, width: 20, height: 177, body: '<div style="a">Hi &amp; bye<br />x</div>' }]);
+	expect(parseNotesXml('<notes type="array"/>')).toEqual([]);
 });

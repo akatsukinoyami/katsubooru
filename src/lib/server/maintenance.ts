@@ -3,6 +3,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { db, schema } from './db/index.ts';
 import { fetchAndStore, mediaPath, recountTags, saveMeta, thumbPath } from './ingest.ts';
 import { ADAPTERS } from './sources/index.ts';
+import type { SitePost } from './sources/types.ts';
 
 const { media, post, source } = schema;
 
@@ -61,13 +62,15 @@ export async function repairQueued() {
 export async function backfillMeta() {
 	for (const src of db.select().from(source).where(eq(source.enabled, true)).all()) {
 		const a = ADAPTERS[src.kind];
-		if (!a.idsQuery) continue;
+		if (!a.idsQueries) continue;
 		const rows = db.select({ id: post.id, sid: post.sourcePostId }).from(post)
 			.where(and(eq(post.sourceId, src.id), isNull(post.metaAt))).limit(100).all();
 		if (!rows.length) continue;
 		try {
-			const { posts } = await a.fetchAfter(src, a.idsQuery(rows.map((r) => r.sid)), 0);
-			const bySid = new Map(posts.map((p) => [p.id, p]));
+			const bySid = new Map<number, SitePost>();
+			for (const q of a.idsQueries(rows.map((r) => r.sid))) {
+				for (const p of (await a.fetchAfter(src, q, 0)).posts) bySid.set(p.id, p);
+			}
 			db.transaction((tx) => {
 				for (const r of rows) {
 					const p = bySid.get(r.sid);

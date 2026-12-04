@@ -89,7 +89,7 @@ export const danbooru: Adapter = {
 		return { ...auth(src), 'User-Agent': `${USER_AGENT} (user #${id})` };
 	},
 	postUrl: (src, id) => new URL(`/posts/${id}`, src.baseUrl).href,
-	idsQuery: (ids) => `id:${ids.join(',')}`,
+	idsQueries: (ids) => [`id:${ids.join(',')}`],
 	async fetchAfter(src, query, afterId) {
 		const url = new URL('/posts.json', src.baseUrl);
 		url.searchParams.set('tags', query);
