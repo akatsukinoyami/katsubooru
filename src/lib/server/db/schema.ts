@@ -34,7 +34,9 @@ export const subState = sqliteTable(
 			.references(() => source.id, { onDelete: 'cascade' }),
 		maxSeenId: integer('max_seen_id').notNull().default(0),
 		lastCheckAt: integer('last_check_at', { mode: 'timestamp' }),
-		lastError: text('last_error')
+		lastError: text('last_error'),
+		// Off = this subscription is not checked on this source (by hand, or the site refused the query).
+		enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true)
 	},
 	(t) => [primaryKey({ columns: [t.subscriptionId, t.sourceId] })]
 );

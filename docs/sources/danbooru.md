@@ -39,8 +39,9 @@ and file downloads. On 429 wait 60 s, up to 3 retries (`src/lib/server/sources/h
 | Gold / Platinum / Builder | no limit | 5000 | 9 s |
 
 - Censored tags: Gold+ only.
-- A subscription query with more tags than allowed: HTTP 422 `PostQuery::TagLimitError`. The worker then
-  skips this query on Danbooru and Admin says why. It tries again after "Check now" or a source edit.
+- A subscription query with more tags than allowed: HTTP 422 `PostQuery::TagLimitError`.
+  The worker turns this site off for that subscription (any 422, we do not read the text).
+  Admin shows the site's message. Turn it on again by hand (play button).
 
 ## Paging
 

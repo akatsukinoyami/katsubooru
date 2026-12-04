@@ -1,13 +1,13 @@
 // Background worker: checks every subscription on every enabled source, downloads new posts.
 // Run: bun src/worker.ts
-import { and, eq, isNull, lt, notLike, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
 import { ingest, recountTags } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
 import { fetchMissingPages, hashMedia, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
-import { TOO_MANY_TAGS } from './lib/server/sources/types';
+import { HttpError } from './lib/server/sources/http';
 
 const { source, subscription, subState } = schema;
 const LOOP_MS = 60_000;
@@ -31,9 +31,8 @@ function dueChecks() {
 			and(
 				eq(subscription.enabled, true),
 				eq(source.enabled, true),
-				or(isNull(subState.lastCheckAt), lt(subState.lastCheckAt, before)),
-				// The site refused the query for its tag count: asking again daily gives the same error.
-				or(isNull(subState.lastError), notLike(subState.lastError, `${TOO_MANY_TAGS}%`))
+				eq(subState.enabled, true),
+				or(isNull(subState.lastCheckAt), lt(subState.lastCheckAt, before))
 			)
 		)
 		.all();
@@ -55,7 +54,11 @@ async function check({ sub, src, state }: ReturnType<typeof dueChecks>[number]) 
 		db.update(subState).set({ lastCheckAt: new Date(), lastError: null }).where(where).run();
 	} catch (e) {
 		// Progress so far is saved; next loop starts from maxSeenId. Wait a full interval before retry.
-		db.update(subState).set({ lastCheckAt: new Date(), lastError: e instanceof Error ? e.message : String(e) }).where(where).run();
+		// 422 = the site refuses this query (e.g. Danbooru: too many tags for the account level).
+		// Asking again gives the same answer, so turn this site off for the subscription. Admin shows why.
+		const refused = e instanceof HttpError && e.status === 422;
+		const msg = e instanceof Error ? e.message : String(e);
+		db.update(subState).set({ lastCheckAt: new Date(), lastError: msg, ...(refused && { enabled: false }) }).where(where).run();
 		console.error(`[${src.name}] "${sub.query}":`, e);
 	}
 	console.log(`[${src.name}] "${sub.query}": ${JSON.stringify(stats)}, max id ${after}`);

@@ -1,6 +1,12 @@
 import { USER_AGENT } from '../config';
 
 const lastCall = new Map<number, number>();
+
+export class HttpError extends Error {
+	constructor(message: string, readonly status: number) {
+		super(message);
+	}
+}
 const RETRY_429_MS = 60_000;
 const MAX_429_RETRIES = 3;
 
@@ -28,7 +34,7 @@ export async function politeFetch(
 			// Keep the site's own reason (Danbooru: {"message": "You cannot search for more than 2 tags…"}).
 			const msg = await res.text().then((t) => JSON.parse(t).message as unknown, () => undefined);
 			const why = typeof msg === 'string' ? `: ${msg.slice(0, 200)}` : '';
-			throw new Error(`${res.status} ${res.statusText} for ${new URL(url).pathname}${why}`);
+			throw new HttpError(`${res.status} ${res.statusText} for ${new URL(url).pathname}${why}`, res.status);
 		}
 		return res;
 	}

@@ -55,7 +55,4 @@ export type Adapter = {
 	poolUrl?(src: SourceRow, poolId: number): string;
 };
 
-/** Start of lastError when a site refuses a query for its tag count. The worker then skips that pair. */
-export const TOO_MANY_TAGS = 'Too many tags for this site';
-
 export type SitePool = { id: number; title: string; postIds: number[] };
