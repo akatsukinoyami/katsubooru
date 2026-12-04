@@ -22,10 +22,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const p = event.url.pathname;
 	const need = ADMIN_ROUTES.find(([prefix]) => p === prefix || p.startsWith(prefix + '/'))?.[1];
 	if (need && !can(event.locals, need)) error(404, 'Not found');
-	// shortcut: logs every request to find what hangs the NAS (kernel 3.10). Remove once found.
-	const t = performance.now(), what = `${event.request.method} ${p}${event.url.search}`;
-	console.log(`IN  ${what}`);
-	const res = await resolve(event);
-	console.log(`OUT ${what} ${res.status} ${Math.round(performance.now() - t)}ms`);
-	return res;
+	return resolve(event);
 };
