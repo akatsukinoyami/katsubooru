@@ -6,7 +6,7 @@
 
 	let { children, data } = $props();
 	const tab = (on: boolean) =>
-		`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm no-underline ${on ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
+		`inline-flex size-9 items-center justify-center rounded-md no-underline ${on ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
 </script>
 
 <svelte:head>
@@ -16,17 +16,17 @@
 
 <header class="sticky top-0 z-20 flex items-center gap-1 border-b border-zinc-800 bg-zinc-900 px-4 py-2">
 	<a href="/" class="mr-2 flex items-center gap-2 no-underline"><img src={favicon} alt="" class="size-6" /><strong class="text-zinc-100">KatsuBooru</strong></a>
-	<a href="/" class={tab(page.url.pathname === '/' || page.url.pathname.startsWith('/media'))}><Icon name="posts" />Search</a>
-	<a href="/sets" class={tab(page.url.pathname.startsWith('/sets'))}><Icon name="sets" />Sets</a>
+	<a href="/" class={tab(page.url.pathname === '/' || page.url.pathname.startsWith('/media'))} title="Posts" aria-label="Posts"><Icon name="posts" size={22} /></a>
+	<a href="/sets" class={tab(page.url.pathname.startsWith('/sets'))} title="Sets" aria-label="Sets"><Icon name="sets" size={22} /></a>
 	<span class="flex-1"></span>
-	<a href="/settings" class={tab(page.url.pathname.startsWith('/settings'))} title="Settings" aria-label="Settings"><Icon name="settings" /></a>
+	<a href="/settings" class={tab(page.url.pathname.startsWith('/settings'))} title="Settings" aria-label="Settings"><Icon name="settings" size={22} /></a>
 	{#if data.isAdmin}
-		<a href="/admin" class={tab(page.url.pathname.startsWith('/admin'))} title="Admin" aria-label="Admin"><Icon name="admin" /></a>
+		<a href="/admin" class={tab(page.url.pathname.startsWith('/admin'))} title="Admin" aria-label="Admin"><Icon name="admin" size={22} /></a>
 	{/if}
 	{#if data.loggedIn}
-		<form method="POST" action="/logout"><button class={tab(false)} title="Log out" aria-label="Log out"><Icon name="logout" /></button></form>
+		<form method="POST" action="/logout"><button class={tab(false)} title="Log out" aria-label="Log out"><Icon name="logout" size={22} /></button></form>
 	{:else}
-		<a href="/login" class={tab(page.url.pathname === '/login')} title="Log in" aria-label="Log in"><Icon name="login" /></a>
+		<a href="/login" class={tab(page.url.pathname === '/login')} title="Log in" aria-label="Log in"><Icon name="login" size={22} /></a>
 	{/if}
 </header>
 
