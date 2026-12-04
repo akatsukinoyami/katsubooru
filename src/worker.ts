@@ -3,7 +3,7 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
-import { ingest, recountTags } from './lib/server/ingest';
+import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
 import { fetchMissingPages, hashMedia, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
@@ -73,8 +73,9 @@ console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
 for (;;) {
 	ensureStates();
 	const due = dueChecks();
+	const since = lastPostId();
 	for (const c of due) await check(c);
-	if (due.length) recountTags();
+	if (due.length) recountTags(mediaSince(since));
 	await repairQueued();
 	await backfillMeta();
 	await hashMedia();

@@ -30,6 +30,7 @@ export function deleteMedia(ids: number[]) {
 		rmSync(mediaPath(r.sha256, r.ext), { force: true });
 		rmSync(thumbPath(r.sha256), { force: true });
 	}
+	// shortcut: full recount (seconds at 100k+ media); fine for a rare admin delete, collect tag ids first if it gets frequent.
 	recountTags();
 	return rows.length;
 }

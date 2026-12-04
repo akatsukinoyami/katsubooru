@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from './db/index.ts';
 import { rmSync } from 'node:fs';
 import { strictest } from '../rating.ts';
-import { ingest, mediaPath, recountTags, thumbPath } from './ingest.ts';
+import { ingest, lastPostId, mediaPath, mediaSince, recountTags, thumbPath } from './ingest.ts';
 import { hamming, phashFile, worstBlock } from './phash.ts';
 import { hasAnyTag } from './search.ts';
 import { ADAPTERS } from './sources/index.ts';
@@ -71,10 +71,14 @@ const better = (a: MediaRow, b: MediaRow) =>
 export async function mergeNearDuplicate(m: MediaRow) {
 	if (!STILL.has(m.ext) || !m.phash) return;
 	const aspect = m.width / m.height;
-	const candidates = db.select().from(media).where(sql`${media.phash} != '' AND ${media.id} != ${m.id}`).all()
+	// Only the columns the filter needs: this runs for every new media, over all media.
+	const near = db.select({ id: media.id, phash: media.phash, width: media.width, height: media.height, ext: media.ext }).from(media)
+		.where(sql`${media.phash} != '' AND ${media.id} != ${m.id}`).all()
 		.filter((o) => STILL.has(o.ext) && hamming(m.phash!, o.phash!) <= NEAR && Math.abs(o.width / o.height / aspect - 1) <= ASPECT)
 		.sort((a, b) => hamming(m.phash!, a.phash!) - hamming(m.phash!, b.phash!));
-	for (const o of candidates) {
+	for (const { id } of near) {
+		const o = db.select().from(media).where(eq(media.id, id)).get();
+		if (!o) continue;
 		if ((await worstBlock(mediaPath(m.sha256, m.ext), mediaPath(o.sha256, o.ext))) > SAME_BLOCK) continue;
 		const [keep, drop] = better(m, o) >= 0 ? [m, o] : [o, m];
 		db.transaction((tx) => {
@@ -84,6 +88,7 @@ export async function mergeNearDuplicate(m: MediaRow) {
 		});
 		rmSync(mediaPath(drop.sha256, drop.ext), { force: true });
 		rmSync(thumbPath(drop.sha256), { force: true });
+		recountTags(sql`${keep.id}`);
 		console.log(`merge: media ${drop.id} into ${keep.id} (same picture, kept the better file)`);
 		return keep.id;
 	}
@@ -164,6 +169,7 @@ export async function syncPools() {
 /** Worker step: download the missing pages of sets where the button was pressed. */
 export async function fetchMissingPages() {
 	const sets = db.select({ id: imageSet.id }).from(imageSet).where(eq(imageSet.fetchMissing, true)).all();
+	const since = lastPostId();
 	for (const s of sets) {
 		const missing = pagesOf(s.id, sql`1`).filter((p) => !p.mediaId);
 		let n = 0;
@@ -184,7 +190,7 @@ export async function fetchMissingPages() {
 		// Cleared on error too, so a dead page does not retry forever. The user can press again.
 		db.update(imageSet).set({ fetchMissing: false }).where(eq(imageSet.id, s.id)).run();
 	}
-	if (sets.length) recountTags();
+	if (sets.length) recountTags(mediaSince(since));
 }
 
 // ---- Reading ----

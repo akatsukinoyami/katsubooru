@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { MEDIA_DIR, THUMB_DIR } from './config';
@@ -126,11 +126,17 @@ export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'link
 }
 
 /** Recount tag usage. One query, run after each worker pass. */
-export function recountTags() {
+/** SQL: media of posts added after this post id. */
+export const mediaSince = (postId: number) => sql`SELECT media_id FROM post WHERE id > ${postId}`;
+export const lastPostId = () => db.all<{ n: number | null }>(sql`SELECT max(id) AS n FROM post`)[0].n ?? 0;
+
+/** Recount tags of the given media (an SQL list or subquery of media ids), or of all media. A full recount takes seconds at 100k+ media. */
+export function recountTags(mediaIds?: SQL) {
 	db.run(sql`
 		UPDATE tag SET
 			media_count = (SELECT count(DISTINCT p.media_id) FROM post_tag pt JOIN post p ON p.id = pt.post_id WHERE pt.tag_id = tag.id),
 			safe_count = (SELECT count(DISTINCT p.media_id) FROM post_tag pt JOIN post p ON p.id = pt.post_id
 				JOIN media m ON m.id = p.media_id WHERE pt.tag_id = tag.id AND m.rating = 'g')
+		${mediaIds ? sql`WHERE id IN (SELECT pt.tag_id FROM post_tag pt JOIN post p ON p.id = pt.post_id WHERE p.media_id IN (${mediaIds}))` : sql``}
 	`);
 }
