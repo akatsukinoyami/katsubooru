@@ -24,6 +24,38 @@
 </form>
 {#if form?.error}<p role="alert" class="mb-3 text-sm text-red-400">{form.error}</p>{/if}
 
+{#if data.suggestions.length}
+	<h2>Suggestions</h2>
+	<p class="mb-2 max-w-3xl text-sm text-zinc-400">
+		Tags that two sites put on the same pictures, each site with its own name. The tag with fewer pictures becomes the other name.
+	</p>
+	<table class="tbl mb-4">
+		<thead><tr><th>Pictures</th><th class="wide">Names</th><th>Shared</th><th></th></tr></thead>
+		<tbody>
+			{#each data.suggestions as s (s.a + ' ' + s.b)}
+				{@const [name, target] = s.aCount <= s.bCount ? [s.a, s.b] : [s.b, s.a]}
+				<tr>
+					<td data-label="Pictures"><div class="flex gap-1">
+						{#each s.samples as id (id)}<a href="/media/{id}"><img src="/thumb/{id}" alt="" class="size-12 rounded object-cover" /></a>{/each}
+					</div></td>
+					<td class="wide" data-label="Names">
+						<a href="/?q={encodeURIComponent(name)}">{name}</a> <span class="text-zinc-500">({Math.min(s.aCount, s.bCount)})</span>
+						= <a href="/?q={encodeURIComponent(target)}">{target}</a> <span class="text-zinc-500">({Math.max(s.aCount, s.bCount)})</span>
+					</td>
+					<td data-label="Shared">{s.shared}</td>
+					<td>
+						<form method="POST" use:enhance class="flex">
+							<input type="hidden" name="name" value={name} /><input type="hidden" name="target" value={target} />
+							<button class="btn btn-sm" formaction="?/add"><Icon name="add" />Make alias</button>
+							<button class="btn btn-ghost btn-sm" formaction="?/reject" title="This pair is not shown again">Reject</button>
+						</form>
+					</td>
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+{/if}
+
 <table class="tbl">
 	<thead><tr><th>Other name</th><th class="wide">Main name</th><th></th></tr></thead>
 	<tbody>

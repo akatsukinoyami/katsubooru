@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { db, schema } from './db';
-import { addAlias, siteTags, withAliases } from './aliases';
+import { addAlias, aliasSuggestions, rejectSuggestion, siteTags, withAliases } from './aliases';
 
 const { source, tag, media, post, postTag } = schema;
 
@@ -25,4 +25,28 @@ test('aliases group names; tags stay; each site gets the name it uses', () => {
 	expect(siteTags(gel.id, 'nekomimi -nekomimi {nekomimi ~ x} rating:g')).toBe('cat_ears -cat_ears {cat_ears ~ x} rating:g');
 	expect(siteTags(dan.id, 'cat_ears')).toBe('nekomimi');
 	expect(() => addAlias('a', 'a')).toThrow();
+});
+
+test('suggestions: different names for the same pictures on two sites', () => {
+	const [x] = db.insert(source).values({ kind: 'gelbooru', name: 'sx', baseUrl: 'https://sx' }).returning().all();
+	const [y] = db.insert(source).values({ kind: 'danbooru', name: 'sy', baseUrl: 'https://sy' }).returning().all();
+	const [ta, tb, both, ma, mb] = db.insert(tag).values([
+		{ name: 'zz_kemo' }, { name: 'zz_animal' }, { name: 'zz_both' }, { name: 'zz_meta_a', type: 'meta' }, { name: 'zz_meta_b', type: 'meta' }
+	]).returning().all();
+	for (let i = 0; i < 5; i++) {
+		const [m] = db.insert(media).values({ sha256: `s${i}`, md5: `s${i}`, ext: 'jpg', width: 1, height: 1, size: 1, rating: 'g' }).returning().all();
+		const [px, py] = db.insert(post).values([
+			{ sourceId: x.id, sourcePostId: i, mediaId: m.id, rating: 'g' },
+			{ sourceId: y.id, sourcePostId: i, mediaId: m.id, rating: 'g' }
+		]).returning().all();
+		db.insert(postTag).values([
+			{ postId: px.id, tagId: ta.id }, { postId: py.id, tagId: tb.id },
+			{ postId: px.id, tagId: both.id }, { postId: py.id, tagId: both.id }, // same name on both: never a pair
+			{ postId: px.id, tagId: ma.id }, { postId: py.id, tagId: mb.id } // meta: skipped
+		]).run();
+	}
+	const zz = () => aliasSuggestions().filter((s) => s.a.startsWith('zz_'));
+	expect(zz().map((s) => [s.a, s.b, s.shared])).toEqual([['zz_animal', 'zz_kemo', 5]]);
+	rejectSuggestion('zz_kemo', 'zz_animal');
+	expect(zz()).toEqual([]);
 });

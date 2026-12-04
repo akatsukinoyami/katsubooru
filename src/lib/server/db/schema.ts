@@ -189,3 +189,10 @@ export const tagAlias = sqliteTable(
 	},
 	(t) => [index('tag_alias_target').on(t.target)]
 );
+
+// Alias suggestions the user said no to. a < b, so each pair is stored once.
+export const tagAliasReject = sqliteTable(
+	'tag_alias_reject',
+	{ a: text('a').notNull(), b: text('b').notNull() },
+	(t) => [primaryKey({ columns: [t.a, t.b] })]
+);

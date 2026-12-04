@@ -22,7 +22,7 @@ Next, in order:
    Left: manual sets, a split button for wrongly merged sets.
 4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
    Gelbooru / rule34 / e621 / Moebooru notes done too. Left: refresh notes added on the site later.
-5. Tag aliases + merge suggestions page (done: manual aliases on `/admin/tags`; left: suggestions, Danbooru alias import).
+5. Tag aliases + merge suggestions page (done: manual aliases and suggestions on `/admin/tags`; left: Danbooru alias import).
 6. User accounts and roles.
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
    (like booru blacklists). Anonymous: a cookie per browser, set on `/settings` (done: search, sets, variants).
@@ -192,7 +192,7 @@ Sites can name one thing in different ways. Tags stay as the sites give them; an
   - Pair = tag A only on site X's post, tag B only on site Y's post, same media.
   - Score = shared media / min(media of A, media of B). Suggest when shared >= 5 and score >= 0.8
     (start values, tune on real data).
-  - The worker recomputes after each run (one SQL query).
+  - Computed on page load (one SQL query, fast on current data). Same tag type only, no meta tags.
   - Page shows A, B, counts, a few sample pictures, buttons Make alias / Reject.
   - Reject is stored, the pair does not come back. Never made without the user.
 

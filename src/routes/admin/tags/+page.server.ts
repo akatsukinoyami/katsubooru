@@ -1,12 +1,13 @@
 import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { addAlias } from '#lib/server/aliases.ts';
+import { addAlias, aliasSuggestions, rejectSuggestion } from '#lib/server/aliases.ts';
 import { db, schema } from '#lib/server/db/index.ts';
 
 const { tagAlias } = schema;
 
 export const load = () => ({
-	aliases: db.select().from(tagAlias).orderBy(tagAlias.target, tagAlias.name).all()
+	aliases: db.select().from(tagAlias).orderBy(tagAlias.target, tagAlias.name).all(),
+	suggestions: aliasSuggestions()
 });
 
 export const actions = {
@@ -17,6 +18,10 @@ export const actions = {
 		} catch (e) {
 			return fail(400, { error: (e as Error).message });
 		}
+	},
+	reject: async ({ request }) => {
+		const f = await request.formData();
+		rejectSuggestion(String(f.get('name')), String(f.get('target')));
 	},
 	remove: async ({ request }) => {
 		db.delete(tagAlias).where(eq(tagAlias.name, String((await request.formData()).get('name')))).run();
