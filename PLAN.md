@@ -158,6 +158,7 @@ backfilled by the worker, 100 per source per minute (`post.meta_at` null = not r
 - Query syntax like booru: `tag1 tag2 -tag3 {tag4 ~ tag5} rating:s`.
   Space = AND, `-` = NOT, `{a ~ b ~ c}` = OR group (Gelbooru style). Many OR groups are allowed.
   `source:gelbooru` / `-source:gelbooru`: media that has (or has no) post from that site (name as in admin).
+  Autocomplete suggests site names after `source:`.
   SQL: each plain tag or OR group = one `EXISTS (... tag_id IN (...))`.
 - Autocomplete: `GET /api/tags?q=pref` → top 10 by `media_count`, prefix match on name
   (index on `name`). Counts are from our mirror, not from the sites.

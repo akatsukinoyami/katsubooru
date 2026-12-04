@@ -40,3 +40,13 @@ export function suggestTags(prefix: string, unsafe: boolean) {
 		WHERE name >= ${prefix} AND name < ${prefix + '￿'} AND ${count} > 0
 		ORDER BY ${count} DESC LIMIT 10`);
 }
+
+/** `source:` autocomplete: site names as search uses them, with media counts. */
+export function suggestSources(prefix: string, unsafe: boolean) {
+	return db.all<{ name: string; type: string; count: number }>(sql`
+		SELECT 'source:' || n AS name, 'meta' AS type, count(DISTINCT m.id) AS count FROM (
+			SELECT id, lower(replace(name, ' ', '_')) AS n FROM source
+		) s JOIN post p ON p.source_id = s.id JOIN media m ON m.id = p.media_id
+		WHERE substr(n, 1, ${prefix.length}) = ${prefix} ${unsafe ? sql`` : sql`AND m.rating = 'g'`}
+		GROUP BY n ORDER BY count DESC LIMIT 10`);
+}
