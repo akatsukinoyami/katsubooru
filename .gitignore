@@ -25,3 +25,7 @@ vite.config.ts.timestamp-*
 
 # App data (DB, media)
 /data
+
+# Test run leftovers
+/metadata
+*.log
