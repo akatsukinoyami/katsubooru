@@ -1,13 +1,17 @@
+# web and worker share one image, so their code and DB schema always match.
 services:
   web:
     build: .
+    image: booru-mirror
     command: bun build/index.js
     env_file: .env
     ports: ['3000:3000']
     volumes: ['./data:/app/data']
     restart: unless-stopped
   worker:
-    build: .
+    image: booru-mirror
+    pull_policy: never
+    depends_on: [web]
     command: bun src/worker.ts
     env_file: .env
     volumes: ['./data:/app/data']
