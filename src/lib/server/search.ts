@@ -5,7 +5,7 @@ import type { Rating } from './db/schema';
 
 export const PAGE_SIZE = 60;
 
-const hasAnyTag = (names: string[]) => sql`EXISTS (
+export const hasAnyTag = (names: string[]) => sql`EXISTS (
 	SELECT 1 FROM post p JOIN post_tag pt ON pt.post_id = p.id JOIN tag t ON t.id = pt.tag_id
 	WHERE p.media_id = m.id AND t.name IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)}))`;
 

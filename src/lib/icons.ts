@@ -3,11 +3,12 @@
 import {
 	mdiMagnify, mdiCog, mdiApplicationCogOutline, mdiLogin, mdiLogout, mdiPlus, mdiTrashCanOutline, mdiReload,
 	mdiPause, mdiPlay, mdiContentSave, mdiArrowLeft, mdiChevronLeft, mdiChevronRight,
-	mdiDownload, mdiOpenInNew, mdiPencil, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle
+	mdiDownload, mdiOpenInNew, mdiBookOpenPageVariantOutline, mdiPencil, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle
 } from '@mdi/js';
 
 export const ICONS = {
 	search: mdiMagnify,
+	sets: mdiBookOpenPageVariantOutline,
 	settings: mdiCog,
 	admin: mdiApplicationCogOutline,
 	login: mdiLogin,

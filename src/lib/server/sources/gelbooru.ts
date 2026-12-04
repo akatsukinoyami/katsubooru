@@ -17,6 +17,7 @@ type DapiPost = {
 	score: number | null;
 	source?: string;
 	created_at?: string;
+	parent_id?: number | string; // 0 or "" = none
 	tags: string;
 	tag_info?: { tag: string; type: string | number }[]; // rule34 with fields=tag_info
 	has_notes?: string | boolean; // gelbooru "true"/"false", rule34 true/false
@@ -56,6 +57,7 @@ export function mapDapi(p: DapiPost, typeOf: (name: string) => string): SitePost
 		score: p.score,
 		artistUrl: p.source || null,
 		postedAt: p.created_at ? new Date(p.created_at) : null,
+		parentId: Number(p.parent_id) || null,
 		tags: unescape(p.tags).split(' ').filter(Boolean).map((name) => ({ name, type: typeOf(name) }))
 	};
 }

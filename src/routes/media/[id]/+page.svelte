@@ -2,6 +2,7 @@
 	import { RATING_LABEL } from '#lib/rating.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import { linkParts } from '#lib/text.ts';
+	import MissingPages from '#lib/components/MissingPages.svelte';
 
 	let { data } = $props();
 	const m = $derived(data.media);
@@ -31,6 +32,14 @@
 		</ul>
 	</aside>
 	<section class="min-w-0 flex-1">
+		{#each data.sets as s (s.id)}
+			<nav class="mb-2 flex flex-wrap items-center gap-2 text-sm text-zinc-400" aria-label="Set {s.title}">
+				{#if s.prev}<a href="/media/{s.prev}" class="btn btn-ghost btn-sm" aria-label="Previous page"><Icon name="prev" /></a>{/if}
+				<a href="/sets/{s.id}">{s.title}</a> · page {s.page} of {s.total}
+				{#if s.next}<a href="/media/{s.next}" class="btn btn-ghost btn-sm" aria-label="Next page"><Icon name="next" /></a>{/if}
+				<MissingPages setId={s.id} missing={s.missing} total={s.total} queued={s.queued} canFetch={data.canFetch} />
+			</nav>
+		{/each}
 		{#if isVideo}
 			<!-- Edge to edge on narrow screens (tags are below then): undo the page padding. -->
 			<!-- svelte-ignore a11y_media_has_caption -->
@@ -61,6 +70,18 @@
 				</p>
 			{/if}
 		{/if}
+		{#each [{ title: 'Variants', ids: data.variants }, { title: 'Related', ids: data.related }] as group (group.title)}
+			{#if group.ids.length}
+				<section class="mt-4">
+					<h2>{group.title}</h2>
+					<div class="flex flex-wrap gap-2">
+						{#each group.ids as id (id)}
+							<a href="/media/{id}" class="flex size-28 items-center justify-center rounded-md bg-zinc-900"><img src="/thumb/{id}" alt="Media {id}" loading="lazy" class="max-h-full max-w-full" /></a>
+						{/each}
+					</div>
+				</section>
+			{/if}
+		{/each}
 		{#each data.commentary as c, i (i)}
 			<section class="card mt-4 max-w-3xl">
 				<h2>Artist's commentary</h2>

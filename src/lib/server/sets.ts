@@ -1,0 +1,228 @@
+// Sets of pictures: comics from site pools (merged across sites), variants and related pictures.
+// See PLAN.md "Image sets".
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { db, schema } from './db/index.ts';
+import { ingest, mediaPath, recountTags } from './ingest.ts';
+import { hamming, phashFile } from './phash.ts';
+import { hasAnyTag } from './search.ts';
+import { ADAPTERS } from './sources/index.ts';
+import type { SitePool, SourceRow } from './sources/types.ts';
+
+const { imageSet, setSource, setPage, post, media, source } = schema;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Two site pools are one comic when they share at least half of the smaller one (and 2+ pages). */
+export const sameComic = (shared: number, sizeA: number, sizeB: number) => {
+	const smaller = Math.min(sizeA, sizeB);
+	return shared * 2 >= smaller && (shared >= 2 || smaller === 1);
+};
+
+/** One page order from several pools: the first list's order, other pages go after their neighbour. */
+export function mergeOrder(lists: string[][]): string[] {
+	const order: string[] = [];
+	for (const list of lists) {
+		let prev = -1;
+		for (const key of list) {
+			const at = order.indexOf(key);
+			if (at >= 0) prev = at;
+			else order.splice(++prev, 0, key);
+		}
+	}
+	return order;
+}
+
+// ---- Worker steps ----
+
+/** Worker step: pHash for up to 100 media. '' = could not hash (do not retry). */
+export async function hashMedia() {
+	const rows = db.select({ id: media.id, sha256: media.sha256, ext: media.ext }).from(media).where(isNull(media.phash)).limit(100).all();
+	for (const m of rows) {
+		let phash = '';
+		try {
+			phash = await phashFile(mediaPath(m.sha256, m.ext));
+		} catch (e) {
+			console.error(`phash: media ${m.id}:`, e);
+		}
+		db.update(media).set({ phash }).where(eq(media.id, m.id)).run();
+	}
+	if (rows.length) console.log(`phash: ${rows.length} media`);
+}
+
+/** md5 of each page post. From our DB when we have the post, else one site request per 100 posts (no file download). */
+async function pageMd5s(src: SourceRow, ids: number[]) {
+	const md5 = new Map<number, string>();
+	for (let i = 0; i < ids.length; i += 500) {
+		const known = db.select({ sid: post.sourcePostId, md5: media.md5 }).from(post).innerJoin(media, eq(media.id, post.mediaId))
+			.where(and(eq(post.sourceId, src.id), inArray(post.sourcePostId, ids.slice(i, i + 500)))).all();
+		for (const k of known) md5.set(k.sid, k.md5);
+	}
+	const a = ADAPTERS[src.kind];
+	const todo = ids.filter((id) => !md5.has(id));
+	for (let i = 0; a.idsQueries && i < todo.length; i += 100) {
+		for (const q of a.idsQueries(todo.slice(i, i + 100))) {
+			for (const p of (await a.fetchAfter(src, q, 0)).posts) md5.set(p.id, p.md5);
+		}
+	}
+	return md5;
+}
+
+/** Save one site pool with its pages, then merge its set with other sets of the same comic. */
+function savePool(tx: Tx, src: SourceRow, pool: SitePool, md5: Map<number, string>) {
+	let ss = tx.select().from(setSource).where(and(eq(setSource.sourceId, src.id), eq(setSource.sourceSetId, pool.id))).get();
+	if (ss) tx.update(setSource).set({ title: pool.title }).where(eq(setSource.id, ss.id)).run();
+	else {
+		const [set] = tx.insert(imageSet).values({ title: pool.title }).returning().all();
+		[ss] = tx.insert(setSource).values({ setId: set.id, sourceId: src.id, sourceSetId: pool.id, title: pool.title }).returning().all();
+	}
+	// The site may reorder or add pages: replace them all.
+	tx.delete(setPage).where(eq(setPage.setSourceId, ss.id)).run();
+	const pages = pool.postIds.map((sourcePostId, position) => ({ setSourceId: ss.id, position, sourcePostId, md5: md5.get(sourcePostId) ?? null }));
+	for (let i = 0; i < pages.length; i += 500) tx.insert(setPage).values(pages.slice(i, i + 500)).run();
+
+	const size = (id: number) => tx.all<{ n: number }>(sql`SELECT count(DISTINCT md5) AS n FROM set_page WHERE set_source_id = ${id}`)[0].n;
+	const mine = size(ss.id);
+	const others = tx.all<{ id: number; setId: number; shared: number }>(sql`
+		SELECT o.id, o.set_id AS setId, count(DISTINCT b.md5) AS shared FROM set_page a
+		JOIN set_page b ON b.md5 = a.md5 JOIN set_source o ON o.id = b.set_source_id
+		WHERE a.set_source_id = ${ss.id} AND o.set_id != ${ss.setId} GROUP BY o.id`);
+	const merge = [...new Set(others.filter((o) => sameComic(o.shared, mine, size(o.id))).map((o) => o.setId))];
+	if (!merge.length) return;
+	// The older set stays (its id and title); the others move into it.
+	const [target, ...rest] = [ss.setId, ...merge].sort((x, y) => x - y);
+	for (const id of rest) {
+		const old = tx.select().from(imageSet).where(eq(imageSet.id, id)).get()!;
+		tx.update(setSource).set({ setId: target }).where(eq(setSource.setId, id)).run();
+		if (old.fetchMissing) tx.update(imageSet).set({ fetchMissing: true }).where(eq(imageSet.id, target)).run();
+		tx.delete(imageSet).where(eq(imageSet.id, id)).run();
+	}
+	console.log(`sets ${rest.join(', ')} merged into set ${target}`);
+}
+
+/** Worker step: read the site pools of up to 100 new posts per source. */
+export async function syncPools() {
+	for (const src of db.select().from(source).where(eq(source.enabled, true)).all()) {
+		const a = ADAPTERS[src.kind];
+		if (!a.pools) continue;
+		const rows = db.select({ id: post.id, sid: post.sourcePostId }).from(post)
+			.where(and(eq(post.sourceId, src.id), isNull(post.poolsAt))).limit(100).all();
+		if (!rows.length) continue;
+		try {
+			const pools = await a.pools(src, rows.map((r) => r.sid));
+			const md5 = await pageMd5s(src, [...new Set(pools.flatMap((p) => p.postIds))]);
+			db.transaction((tx) => {
+				for (const p of pools) savePool(tx, src, p, md5);
+				tx.update(post).set({ poolsAt: new Date() }).where(inArray(post.id, rows.map((r) => r.id))).run();
+			});
+			console.log(`[${src.name}] pools: ${rows.length} posts, ${pools.length} pools`);
+		} catch (e) {
+			console.error(`[${src.name}] pools:`, e);
+		}
+	}
+}
+
+/** Worker step: download the missing pages of sets where the button was pressed. */
+export async function fetchMissingPages() {
+	const sets = db.select({ id: imageSet.id }).from(imageSet).where(eq(imageSet.fetchMissing, true)).all();
+	for (const s of sets) {
+		const missing = pagesOf(s.id, sql`1`).filter((p) => !p.mediaId);
+		let n = 0;
+		for (const src of db.select().from(source).where(eq(source.enabled, true)).all()) {
+			const a = ADAPTERS[src.kind];
+			const ids = missing.filter((p) => p.sourceId === src.id).map((p) => p.sourcePostId);
+			try {
+				for (let i = 0; a.idsQueries && i < ids.length; i += 100) {
+					for (const q of a.idsQueries(ids.slice(i, i + 100))) {
+						for (const p of (await a.fetchAfter(src, q, 0)).posts) if ((await ingest(src, p)) !== 'known') n++;
+					}
+				}
+			} catch (e) {
+				console.error(`set ${s.id}: fetch missing pages from ${src.name}:`, e);
+			}
+		}
+		console.log(`set ${s.id}: ${n} of ${missing.length} missing pages fetched`);
+		// Cleared on error too, so a dead page does not retry forever. The user can press again.
+		db.update(imageSet).set({ fetchMissing: false }).where(eq(imageSet.id, s.id)).run();
+	}
+	if (sets.length) recountTags();
+}
+
+// ---- Reading ----
+
+/** SQL: media `m` this viewer may see. Unsafe (for anonymous) and blacklisted media are hidden. */
+export const visibleSql = (unsafe: boolean, blacklist: string[]) => sql.join([
+	unsafe ? sql`1` : sql`m.rating = 'g'`,
+	blacklist.length ? sql`NOT ${hasAnyTag(blacklist)}` : sql`1`
+], sql` AND `);
+
+type Page = { mediaId: number | null; ok: boolean; sourceId: number; sourcePostId: number };
+
+/** Pages of a set in one order, merged from all its site pools. */
+function pagesOf(setId: number, visible: SQL): Page[] {
+	const rows = db.all<{ ss: number; sourceId: number; sid: number; md5: string | null }>(sql`
+		SELECT ss.id AS ss, ss.source_id AS sourceId, sp.source_post_id AS sid, sp.md5 FROM set_source ss
+		JOIN set_page sp ON sp.set_source_id = ss.id WHERE ss.set_id = ${setId} ORDER BY ss.id, sp.position`);
+	// A page is its md5, so the same page from two sites is one page. Without md5: the site post.
+	const keyOf = (r: (typeof rows)[number]) => r.md5 ?? `${r.sourceId}:${r.sid}`;
+	const lists = Map.groupBy(rows, (r) => r.ss);
+	const order = mergeOrder([...lists.values()].sort((a, b) => b.length - a.length).map((l) => l.map(keyOf)));
+	const first = new Map(rows.map((r) => [keyOf(r), r] as const).reverse());
+	const md5s = [...new Set(rows.flatMap((r) => (r.md5 ? [r.md5] : [])))];
+	const found = new Map<string, { id: number; ok: number }>();
+	for (let i = 0; i < md5s.length; i += 500) {
+		for (const m of db.all<{ id: number; md5: string; ok: number }>(sql`
+			SELECT m.id, m.md5, (${visible}) AS ok FROM media m
+			WHERE m.md5 IN (${sql.join(md5s.slice(i, i + 500).map((x) => sql`${x}`), sql`, `)})`)) found.set(m.md5, m);
+	}
+	return order.map((key) => {
+		const r = first.get(key)!;
+		const m = r.md5 ? found.get(r.md5) : undefined;
+		return { mediaId: m?.id ?? null, ok: !!m?.ok, sourceId: r.sourceId, sourcePostId: r.sid };
+	});
+}
+
+/** A page as the viewer gets it. mediaId is null when the page is missing or hidden. */
+export type SetItem = { mediaId: number | null; state: 'ok' | 'hidden' | 'missing' };
+
+export function setItems(setId: number, unsafe: boolean, blacklist: string[]): SetItem[] {
+	return pagesOf(setId, visibleSql(unsafe, blacklist)).map((p) =>
+		!p.mediaId ? { mediaId: null, state: 'missing' } : p.ok ? { mediaId: p.mediaId, state: 'ok' } : { mediaId: null, state: 'hidden' });
+}
+
+/** Sets that have this media as a page (on any site). */
+export function setsOfMedia(mediaId: number) {
+	return db.all<{ id: number; title: string; fetchMissing: number }>(sql`
+		SELECT DISTINCT s.id, s.title, s.fetch_missing AS fetchMissing FROM set_page sp
+		JOIN set_source ss ON ss.id = sp.set_source_id JOIN image_set s ON s.id = ss.set_id
+		WHERE sp.md5 = (SELECT md5 FROM media WHERE id = ${mediaId})`);
+}
+
+const NEAR = 8; // max pHash distance for the same picture without a site link
+const NEAR_LINKED = 12; // with a parent/child link on a site
+const ASPECT = 0.03; // max aspect ratio difference without a site link
+
+/**
+ * Variants: same picture with small changes (close pHash). Related: parent/child on a site but a different picture.
+ * Both ordered by post date. Only media this viewer may see.
+ */
+export function variantsOf(m: { id: number; phash: string | null; width: number; height: number }, unsafe: boolean, blacklist: string[]) {
+	const linked = new Set(db.all<{ id: number }>(sql`
+		SELECT DISTINCT p.media_id AS id FROM post mine JOIN post p ON p.source_id = mine.source_id AND (
+			p.parent_id = mine.source_post_id OR p.source_post_id = mine.parent_id OR p.parent_id = mine.parent_id)
+		WHERE mine.media_id = ${m.id} AND p.media_id != ${m.id}`).map((r) => r.id));
+	const variants = new Set<number>();
+	if (m.phash) {
+		// shortcut: all hashes from the DB per view. Fine up to ~100k media; keep them in memory when it gets slow.
+		const all = db.all<{ id: number; phash: string; width: number; height: number }>(sql`
+			SELECT id, phash, width, height FROM media WHERE phash != '' AND id != ${m.id}`);
+		const aspect = m.width / m.height;
+		for (const o of all) {
+			const d = hamming(m.phash, o.phash);
+			if (linked.has(o.id) ? d <= NEAR_LINKED : d <= NEAR && Math.abs(o.width / o.height / aspect - 1) <= ASPECT) variants.add(o.id);
+		}
+	}
+	const related = [...linked].filter((id) => !variants.has(id));
+	const show = (ids: number[]) => ids.length ? db.all<{ id: number }>(sql`
+		SELECT m.id FROM media m WHERE m.id IN (${sql.join(ids.map((x) => sql`${x}`), sql`, `)}) AND ${visibleSql(unsafe, blacklist)}
+		ORDER BY (SELECT min(posted_at) FROM post WHERE media_id = m.id), m.id`).map((r) => r.id) : [];
+	return { variants: show([...variants]), related: show(related) };
+}

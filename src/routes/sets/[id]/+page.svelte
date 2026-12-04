@@ -1,0 +1,34 @@
+<script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
+	import MissingPages from '#lib/components/MissingPages.svelte';
+
+	let { data } = $props();
+</script>
+
+<svelte:head><title>{data.set.title} · KatsuBooru</title></svelte:head>
+
+<h1>{data.set.title}</h1>
+<p class="mb-3 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+	{data.items.length} pages
+	{#each data.pools as p, i (i)}
+		· {#if p.url}<a href={p.url} rel="noreferrer" title={p.title} class="inline-flex items-center gap-1">{p.site}<Icon name="external" size={12} /></a>{:else}<span title={p.title}>{p.site}</span>{/if}
+	{/each}
+	<MissingPages setId={data.set.id} missing={data.items.filter((i) => i.state === 'missing').length} total={data.items.length} queued={data.set.fetchMissing} canFetch={data.canFetch} />
+</p>
+
+<ol class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2">
+	{#each data.items as it, i (i)}
+		<li>
+			{#if it.mediaId}
+				<a href="/media/{it.mediaId}" class="flex aspect-square items-center justify-center rounded-md bg-zinc-900">
+					<img src="/thumb/{it.mediaId}" alt="Page {i + 1}" loading="lazy" class="max-h-full max-w-full" />
+				</a>
+			{:else}
+				<div class="flex aspect-square items-center justify-center rounded-md border border-dashed border-zinc-700 text-sm text-zinc-500">
+					{it.state === 'missing' ? 'Missing' : 'Hidden'}
+				</div>
+			{/if}
+			<p class="text-center text-xs text-zinc-500">{i + 1}</p>
+		</li>
+	{/each}
+</ol>

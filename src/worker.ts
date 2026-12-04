@@ -5,6 +5,7 @@ import { CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
 import { ingest, recountTags } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
+import { fetchMissingPages, hashMedia, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
 
 const { source, subscription, subState } = schema;
@@ -65,5 +66,8 @@ for (;;) {
 	if (due.length) recountTags();
 	await repairQueued();
 	await backfillMeta();
+	await hashMedia();
+	await syncPools();
+	await fetchMissingPages();
 	await Bun.sleep(LOOP_MS);
 }

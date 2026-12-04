@@ -53,6 +53,8 @@ export const media = sqliteTable(
 		rating: text('rating').$type<Rating>().notNull(),
 		// Set by admin "re-download missing files"; the worker downloads the file again and clears it.
 		needsRepair: integer('needs_repair', { mode: 'boolean' }).notNull().default(false),
+		// Perceptual hash, 16 hex chars. null = not computed yet (worker does it).
+		phash: text('phash'),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 	},
 	(t) => [index('media_md5').on(t.md5), index('media_rating').on(t.rating)]
@@ -80,11 +82,16 @@ export const post = sqliteTable(
 		commentTitleEn: text('comment_title_en'),
 		commentBodyEn: text('comment_body_en'),
 		// When commentary and notes were last read from the site. null = never (worker backfills).
-		metaAt: integer('meta_at', { mode: 'timestamp' })
+		metaAt: integer('meta_at', { mode: 'timestamp' }),
+		// Parent post id on the same site (site's parent/child link), null = none.
+		parentId: integer('parent_id'),
+		// When the site's pools with this post were last read. null = not yet (worker reads them).
+		poolsAt: integer('pools_at', { mode: 'timestamp' })
 	},
 	(t) => [
 		uniqueIndex('post_source_post').on(t.sourceId, t.sourcePostId),
-		index('post_media').on(t.mediaId)
+		index('post_media').on(t.mediaId),
+		index('post_parent').on(t.sourceId, t.parentId)
 	]
 );
 
@@ -129,4 +136,43 @@ export const note = sqliteTable(
 		body: text('body').notNull()
 	},
 	(t) => [index('note_post').on(t.postId)]
+);
+
+// Our set (a comic). Like `media`: one row, it can come from pools on several sites.
+export const imageSet = sqliteTable('image_set', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	title: text('title').notNull(),
+	// Set by the "fetch missing pages" button; the worker downloads them and clears it.
+	fetchMissing: integer('fetch_missing', { mode: 'boolean' }).notNull().default(false)
+});
+
+// One pool on one site, part of our set. Like `post` for a media.
+export const setSource = sqliteTable(
+	'set_source',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		setId: integer('set_id')
+			.notNull()
+			.references(() => imageSet.id, { onDelete: 'cascade' }),
+		sourceId: integer('source_id')
+			.notNull()
+			.references(() => source.id, { onDelete: 'cascade' }),
+		sourceSetId: integer('source_set_id').notNull(),
+		title: text('title').notNull()
+	},
+	(t) => [uniqueIndex('set_source_site').on(t.sourceId, t.sourceSetId), index('set_source_set').on(t.setId)]
+);
+
+// The pages of one site pool, in the site's order. md5 finds our file from any site (null = site hides it).
+export const setPage = sqliteTable(
+	'set_page',
+	{
+		setSourceId: integer('set_source_id')
+			.notNull()
+			.references(() => setSource.id, { onDelete: 'cascade' }),
+		position: integer('position').notNull(),
+		sourcePostId: integer('source_post_id').notNull(),
+		md5: text('md5')
+	},
+	(t) => [primaryKey({ columns: [t.setSourceId, t.position] }), index('set_page_md5').on(t.md5)]
 );

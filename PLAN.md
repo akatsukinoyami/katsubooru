@@ -15,8 +15,11 @@ post, queue missing files for the worker to download again (`media.needs_repair`
 
 Next, in order:
 1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, done), e621, Moebooru.
-2. pHash + block check, variant sets.
-3. Pools → image sets, set pages.
+2. pHash + variants. Done: pHash per media (worker), "Variants" and "Related" on the media page.
+   Left: block check, merge of near-same files (now never merged, only shown as variants).
+3. Pools → image sets. Done for Danbooru (series only): `/sets`, set page, page bar on media,
+   missing pages + "Fetch missing pages", pools from several sites merged into one set.
+   Left: e621 / Moebooru pools (with their adapters), manual sets.
 4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
    Gelbooru / rule34 notes done too. Left: e621 / Moebooru notes (with their adapters),
    refresh notes added on the site later.
@@ -138,13 +141,21 @@ Both source posts link to the same `media` row.
 
 ## Image sets
 
-- Import pools from Danbooru / e621 / Moebooru with page order.
-- Posts from Gelbooru / rule34 join a set when their hash matches a page in a known pool.
+- Our set (`image_set`) is like `media`; a pool on a site (`set_source`) is like `post`.
+  `set_page` = pages of one site pool in its order, with the md5 of each page (read from the site
+  without the file), so a page is found from any site. Only `series` pools; collections are skipped.
+- Two site pools = one set when they share pages (same md5): at least half of the smaller pool
+  and 2+ pages (1 if the pool has one page). One shared cover does not merge two comics.
+- Page order: the longest pool's order; a page only in another pool goes after its neighbour there.
+- Posts from Gelbooru / rule34 join a set when their md5 matches a page in a known pool.
 - Missing pages: if a pool has pages we did not download (the tag search did not catch them),
   show it on the pool and on its pages ("3 of 12 pages missing"), with a button to fetch them.
 - Manual sets: the user can make a set and set the order.
-- Variant sets: made automatically by the duplicate check (see above). Order = post date.
-  A variant can also be a page of a comic: one media can be in many sets.
+- Variants and related: not stored, found when the media page opens. Order = post date.
+  - Variant: pHash distance <= 8 and same aspect ratio, or <= 12 with a site parent/child link.
+  - Related: site parent/child link, but a different picture.
+  - Pages of the same set are not shown as variants: CG comics share one background,
+    so pHash finds their pages close.
 
 ## Translations
 
@@ -195,8 +206,9 @@ Sites can name one thing in different ways. We keep our own tag list and map sit
 - `tag_merge_suggestion` — tag a, tag b, shared, score, status (new / merged / rejected)
 - `tag` — our own tag: name, type (artist, character, ...), `media_count`, `safe_count` (kept up to date by the worker)
 - `media_tag` — tags per media (union of tags from all its posts)
-- `image_set` — kind (`pool` = ordered pages, `variants` = same picture, small changes), title
-- `image_set_item` — set, media, position
+- `image_set` — our set (comic): title, fetch-missing flag
+- `set_source` — a pool on a site → our set
+- `set_page` — pages of one site pool: position, site post id, md5
 - `note` — media, x, y, w, h, text, language
 
 Files on disk: by hash, e.g. `media/ab/cd/abcd….png`.

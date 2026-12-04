@@ -109,7 +109,8 @@ export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'link
 				rating: p.rating,
 				score: p.score,
 				artistUrl: p.artistUrl,
-				postedAt: p.postedAt
+				postedAt: p.postedAt,
+				parentId: p.parentId
 			})
 			.returning({ id: post.id })
 			.all();

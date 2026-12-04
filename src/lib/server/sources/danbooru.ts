@@ -1,7 +1,7 @@
 import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
 import { politeFetch } from './http';
-import type { Adapter, SitePost, SourceRow } from './types';
+import type { Adapter, SitePool, SitePost, SourceRow } from './types';
 
 type DanbooruPost = {
 	id: number;
@@ -15,6 +15,7 @@ type DanbooruPost = {
 	score: number;
 	source: string;
 	created_at: string;
+	parent_id?: number | null;
 	tag_string_general: string;
 	tag_string_artist: string;
 	tag_string_character: string;
@@ -29,7 +30,7 @@ type DanbooruPost = {
 };
 
 // `only=` is needed to get commentary and notes in the same request.
-const ONLY = 'id,md5,file_url,file_ext,image_width,image_height,file_size,rating,score,source,pixiv_id,created_at,'
+const ONLY = 'id,md5,file_url,file_ext,image_width,image_height,file_size,rating,score,source,pixiv_id,created_at,parent_id,'
 	+ 'tag_string_general,tag_string_artist,tag_string_character,tag_string_copyright,tag_string_meta,'
 	+ 'artist_commentary,notes';
 
@@ -52,6 +53,7 @@ export function mapDanbooru(p: DanbooruPost): SitePost | null {
 		// The source is often a direct image link that expires; the artwork page does not.
 		artistUrl: p.pixiv_id ? `https://www.pixiv.net/artworks/${p.pixiv_id}` : p.source || null,
 		postedAt: p.created_at ? new Date(p.created_at) : null,
+		parentId: p.parent_id || null,
 		tags: TAG_FIELDS.flatMap((type) =>
 			p[`tag_string_${type}`].split(' ').filter(Boolean).map((name) => ({ name, type }))
 		),
@@ -90,6 +92,20 @@ export const danbooru: Adapter = {
 	},
 	postUrl: (src, id) => new URL(`/posts/${id}`, src.baseUrl).href,
 	idsQueries: (ids) => [`id:${ids.join(',')}`],
+	poolUrl: (src, id) => new URL(`/pools/${id}`, src.baseUrl).href,
+	async pools(src, postIds) {
+		const url = new URL('/pools.json', src.baseUrl);
+		url.searchParams.set('search[post_ids_include_any]', postIds.join(','));
+		url.searchParams.set('search[is_deleted]', 'false');
+		// Only series (comics, page order). Collections are big unordered lists, not sets of pages.
+		url.searchParams.set('search[category]', 'series');
+		url.searchParams.set('limit', '1000');
+		url.searchParams.set('only', 'id,name,post_ids');
+		await ensureUserId(src);
+		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src));
+		const raw = (await res.json()) as { id: number; name: string; post_ids: number[] }[];
+		return raw.map((p): SitePool => ({ id: p.id, title: p.name.replaceAll('_', ' '), postIds: p.post_ids }));
+	},
 	async fetchAfter(src, query, afterId) {
 		const url = new URL('/posts.json', src.baseUrl);
 		url.searchParams.set('tags', query);

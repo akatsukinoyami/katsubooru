@@ -77,7 +77,7 @@ export async function backfillMeta() {
 					if (p?.meta) saveMeta(tx, r.id, p.meta);
 					// Deleted on the site: mark as read, so we do not ask again.
 					else tx.update(post).set({ metaAt: new Date() }).where(eq(post.id, r.id)).run();
-					if (p?.artistUrl) tx.update(post).set({ artistUrl: p.artistUrl }).where(eq(post.id, r.id)).run();
+					if (p) tx.update(post).set({ artistUrl: p.artistUrl ?? undefined, parentId: p.parentId }).where(eq(post.id, r.id)).run();
 				}
 			});
 			console.log(`[${src.name}] meta backfill: ${rows.length} posts`);

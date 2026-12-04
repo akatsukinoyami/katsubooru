@@ -13,6 +13,8 @@ export type SitePost = {
 	score: number | null;
 	artistUrl: string | null;
 	postedAt: Date | null;
+	/** Parent post id on the same site (variants, or related pictures). */
+	parentId: number | null;
 	tags: { name: string; type: string }[];
 	/** Commentary and notes. Undefined = this site does not give them (we keep what we have). */
 	meta?: SiteMeta;
@@ -47,4 +49,10 @@ export type Adapter = {
 	fetchAfter(src: SourceRow, query: string, afterId: number): Promise<{ posts: SitePost[]; lastId: number }>;
 	/** Search queries that return these post ids. Used to backfill meta. */
 	idsQueries?(ids: number[]): string[];
+	/** Pools that hold any of these post ids, with all their pages in order. */
+	pools?(src: SourceRow, postIds: number[]): Promise<SitePool[]>;
+	/** Link to the pool page on the site. */
+	poolUrl?(src: SourceRow, poolId: number): string;
 };
+
+export type SitePool = { id: number; title: string; postIds: number[] };
