@@ -24,19 +24,19 @@
 {#if form?.error}<p role="alert" class="mb-3 text-sm text-red-400">{form.error}</p>{/if}
 
 <table class="tbl">
-	<thead><tr><th>Query</th><th class="wide">Progress per source</th><th></th></tr></thead>
+	<thead><tr><th class="sm:min-w-80">Query</th><th class="wide">Progress per source</th><th></th></tr></thead>
 	<tbody>
 		{#each data.subscriptions as s (s.id)}
 			<tr class:opacity-50={!s.enabled}>
-				<td data-label="Query">
+				<td data-label="Query" class="sm:min-w-80">
 					{#if editing === s.id}
 						<form method="POST" action="?/edit" class="flex items-center gap-1"
 							use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') editing = null; }}>
 							<input type="hidden" name="id" value={s.id} />
 							<!-- svelte-ignore a11y_autofocus -->
-							<input class="input min-w-0 flex-1 sm:w-80 sm:flex-none" name="query" value={s.query} required autofocus aria-label="Query" />
-							<button class="btn btn-sm" title="Save; every site checks this query again from the start"><Icon name="save" />Save</button>
-							<button type="button" class="btn btn-ghost btn-sm" onclick={() => (editing = null)}>Cancel</button>
+							<input class="input min-w-0 flex-1" name="query" value={s.query} required autofocus aria-label="Query" />
+							<button class="btn btn-sm" title="Save; every site checks this query again from the start" aria-label="Save query"><Icon name="save" /></button>
+							<button type="button" class="btn btn-ghost btn-sm" title="Cancel" aria-label="Cancel editing" onclick={() => (editing = null)}><Icon name="close" /></button>
 						</form>
 					{:else}
 						<span class="inline-flex items-center gap-1.5">
