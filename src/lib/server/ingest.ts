@@ -5,6 +5,7 @@ import { MEDIA_DIR, THUMB_DIR } from './config';
 import { db, schema } from './db';
 import { normTag } from '../query';
 import { strictest } from '../rating';
+import { ADAPTERS } from './sources';
 import { politeFetch } from './sources/http';
 import type { SitePost, SourceRow } from './sources/types';
 
@@ -28,7 +29,9 @@ async function makeThumb(src: string, out: string) {
 /** Download the file, check it, store it. Returns the media id. */
 async function downloadMedia(src: SourceRow, p: SitePost): Promise<number> {
 	// shortcut: whole file in memory (videos can be ~100 MB). Stream to disk if memory becomes a problem.
-	const bytes = new Uint8Array(await (await politeFetch(src.id, src.minIntervalMs, p.fileUrl)).arrayBuffer());
+	const a = ADAPTERS[src.kind];
+	const res = await politeFetch(src.id, a.minIntervalMs, p.fileUrl, a.headers(src));
+	const bytes = new Uint8Array(await res.arrayBuffer());
 	const md5 = new Bun.CryptoHasher('md5').update(bytes).digest('hex');
 	if (md5 !== p.md5) throw new Error(`md5 mismatch for post ${p.id}: got ${md5}, site says ${p.md5}`);
 	const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');

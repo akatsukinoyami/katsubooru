@@ -17,6 +17,8 @@ Next, in order:
 4. Notes (translations) overlay.
 5. Tag aliases + merge suggestions page.
 6. User accounts and roles.
+7. Blacklisted tags per user: media with these tags is hidden in search and sets
+   (like booru blacklists). Before accounts exist: one list in admin settings.
 
 ## Goals
 
@@ -80,6 +82,9 @@ Later (low priority): user accounts.
 - `ADMIN_PASSWORD` and other settings in `.env` (gitignored), example in `.env.example`.
 
 ## Sources (first round)
+
+API notes per site: `docs/sources/<site>.md`. Rate limits live in the adapter code, not in the DB.
+
 
 | Site | API | Key | Count | Sets (pools) | Translations (notes) | Hash |
 |---|---|---|---|---|---|---|

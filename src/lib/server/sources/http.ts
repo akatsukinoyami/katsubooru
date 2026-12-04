@@ -1,13 +1,30 @@
 import { USER_AGENT } from '../config';
 
 const lastCall = new Map<number, number>();
+const RETRY_429_MS = 60_000;
+const MAX_429_RETRIES = 3;
 
-/** fetch that keeps at least minIntervalMs between calls to the same source. */
-export async function politeFetch(sourceId: number, minIntervalMs: number, url: string | URL) {
-	const wait = (lastCall.get(sourceId) ?? 0) + minIntervalMs - Date.now();
-	if (wait > 0) await Bun.sleep(wait);
-	lastCall.set(sourceId, Date.now());
-	const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-	if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${new URL(url).pathname}`);
-	return res;
+/**
+ * fetch that keeps at least minIntervalMs between calls to the same source,
+ * and waits and retries when the site says 429 (too many requests).
+ */
+export async function politeFetch(
+	sourceId: number,
+	minIntervalMs: number,
+	url: string | URL,
+	headers: Record<string, string> = {}
+) {
+	for (let attempt = 0; ; attempt++) {
+		const wait = (lastCall.get(sourceId) ?? 0) + minIntervalMs - Date.now();
+		if (wait > 0) await Bun.sleep(wait);
+		lastCall.set(sourceId, Date.now());
+		const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...headers } });
+		if (res.status === 429 && attempt < MAX_429_RETRIES) {
+			console.warn(`429 from ${new URL(url).host}, waiting ${RETRY_429_MS / 1000}s`);
+			await Bun.sleep(RETRY_429_MS);
+			continue;
+		}
+		if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${new URL(url).pathname}`);
+		return res;
+	}
 }

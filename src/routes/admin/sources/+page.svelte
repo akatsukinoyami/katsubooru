@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
-	const blank = { id: 0, kind: 'danbooru', name: '', baseUrl: 'https://danbooru.donmai.us', apiUser: '', minIntervalMs: 1000, enabled: true, hasKey: false };
+	const blank = { id: 0, kind: 'danbooru', name: '', baseUrl: 'https://danbooru.donmai.us', apiUser: '', enabled: true, hasKey: false };
 </script>
 
 <h1>Sources</h1>
@@ -19,7 +19,6 @@
 		<label>API user <input name="apiUser" value={s.apiUser ?? ''} autocomplete="off" /></label>
 		<label>API key <input name="apiKey" type="password" autocomplete="off" placeholder={s.hasKey ? 'set (leave empty to keep)' : 'not set'} /></label>
 		{#if s.hasKey}<label><input type="checkbox" name="clearKey" /> Remove key</label>{/if}
-		<label>Min ms between requests <input name="minIntervalMs" type="number" min="200" value={s.minIntervalMs} /></label>
 		<label><input type="checkbox" name="enabled" checked={s.enabled} /> Enabled</label>
 		<div>
 			<button>Save</button>

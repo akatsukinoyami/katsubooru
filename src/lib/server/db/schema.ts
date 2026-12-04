@@ -12,8 +12,7 @@ export const source = sqliteTable('source', {
 	baseUrl: text('base_url').notNull(),
 	enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
 	apiUser: text('api_user'),
-	apiKey: text('api_key'),
-	minIntervalMs: integer('min_interval_ms').notNull().default(1000)
+	apiKey: text('api_key')
 });
 
 export const subscription = sqliteTable('subscription', {

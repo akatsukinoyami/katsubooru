@@ -22,7 +22,6 @@ function readForm(f: FormData) {
 			name: String(f.get('name') ?? '').trim() || kind,
 			baseUrl,
 			apiUser: String(f.get('apiUser') ?? '').trim() || null,
-			minIntervalMs: Math.max(200, Number(f.get('minIntervalMs')) || 1000),
 			enabled: f.get('enabled') === 'on'
 		}
 	} as const;

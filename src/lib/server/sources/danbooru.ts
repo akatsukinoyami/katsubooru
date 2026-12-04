@@ -1,4 +1,5 @@
 import type { Rating } from '../db/schema';
+import { USER_AGENT } from '../config';
 import { politeFetch } from './http';
 import type { Adapter, SitePost } from './types';
 
@@ -44,7 +45,17 @@ export function mapDanbooru(p: DanbooruPost): SitePost | null {
 	};
 }
 
+// docs/sources/danbooru.md: global read limit 10 req/s for bursts, ~1 req/s for long sessions.
 export const danbooru: Adapter = {
+	minIntervalMs: 1000,
+	headers: (src): Record<string, string> =>
+		src.apiUser && src.apiKey
+			? {
+					// Basic auth keeps the key out of URLs and logs. The site asks for the user in the User-Agent.
+					Authorization: `Basic ${btoa(`${src.apiUser}:${src.apiKey}`)}`,
+					'User-Agent': `${USER_AGENT} (user ${src.apiUser})`
+				}
+			: {},
 	postUrl: (src, id) => new URL(`/posts/${id}`, src.baseUrl).href,
 	async fetchAfter(src, query, afterId) {
 		const url = new URL('/posts.json', src.baseUrl);
@@ -52,11 +63,8 @@ export const danbooru: Adapter = {
 		url.searchParams.set('limit', '200');
 		// page=aN: the posts right after id N (returned newest first).
 		url.searchParams.set('page', `a${afterId}`);
-		if (src.apiUser && src.apiKey) {
-			url.searchParams.set('login', src.apiUser);
-			url.searchParams.set('api_key', src.apiKey);
-		}
-		const raw = (await (await politeFetch(src.id, src.minIntervalMs, url)).json()) as DanbooruPost[];
+		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src));
+		const raw = (await res.json()) as DanbooruPost[];
 		return {
 			posts: raw.map(mapDanbooru).filter((p): p is SitePost => p !== null),
 			lastId: raw.reduce((m, p) => Math.max(m, p.id), afterId)
