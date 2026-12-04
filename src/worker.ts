@@ -1,6 +1,6 @@
 // Background worker: checks every subscription on every enabled source, downloads new posts.
 // Run: bun src/worker.ts
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
@@ -38,6 +38,8 @@ function dueChecks() {
 				or(isNull(subState.lastCheckAt), lt(subState.lastCheckAt, before))
 			)
 		)
+		// More stars = downloaded first.
+		.orderBy(desc(subscription.stars), subscription.id)
 		.all();
 }
 
