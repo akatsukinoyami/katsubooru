@@ -14,8 +14,7 @@
 	// Lists under the image. The first one is what arrow keys and the image sides step through.
 	const lists = $derived([
 		...data.sets.map((s) => ({ key: `set${s.id}`, title: '', set: s, ids: s.ids })),
-		{ key: 'variants', title: 'Variants', set: null, ids: data.variants },
-		{ key: 'related', title: 'Related', set: null, ids: data.related }
+		{ key: 'variants', title: 'Variants', set: null, ids: data.variants }
 	].filter((l) => l.set || l.ids.length));
 	const near = (ids: number[], d: number) => ids[ids.indexOf(m.id) + d];
 	const prev = $derived(lists[0] && near(lists[0].ids, -1));

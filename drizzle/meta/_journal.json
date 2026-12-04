@@ -85,6 +85,13 @@
       "when": 1796418183687,
       "tag": "0011_media_variant_of",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796419365912,
+      "tag": "0012_regroup_variants",
+      "breakpoints": true
     }
   ]
 }

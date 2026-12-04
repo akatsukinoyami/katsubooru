@@ -269,7 +269,8 @@ function nearIds(m: Omit<Hashed, 'variantOf'>, all: Hashed[], linked: Set<number
 
 /**
  * Worker step: put up to 200 media in groups, oldest first, so search shows one picture per group.
- * Comic: all its pages go in the group of its first page we have. Else variants: the group of its first media.
+ * Comic: all its pages go in the group of its first page we have. Else one group of close pictures and
+ * site parent/child links; when a media joins two groups, they become one (the lowest id stays).
  * Waits for the site pools, so a comic page is never taken for a variant (CG pages share one background).
  */
 export function markVariants() {
@@ -281,7 +282,7 @@ export function markVariants() {
 	if (!todo.length) return;
 	// shortcut: 200 × all hashes per loop, like the merge step. Keep hashes in memory when media passes ~100k.
 	const all = hashed();
-	const group = new Map(all.map((o) => [o.id, o.variantOf]));
+	const group = new Map(db.all<{ id: number; g: number | null }>(sql`SELECT id, variant_of AS g FROM media`).map((r) => [r.id, r.g]));
 	const doneSets = new Set<number>();
 	for (const m of todo) {
 		const set = setOf(m.id);
@@ -294,9 +295,14 @@ export function markVariants() {
 			for (const id of pages) group.set(id, pages[0]);
 			continue;
 		}
-		let first = m.id;
-		const near = m.phash ? nearIds(m, all, linkedIds(m.id)).filter((id) => group.get(id) != null) : [];
-		for (const id of near) first = Math.min(first, group.get(id)!);
+		const linked = linkedIds(m.id);
+		const touched = new Set([...linked, ...(m.phash ? nearIds(m, all, linked) : [])].flatMap((id) => group.get(id) ?? []));
+		const first = Math.min(m.id, ...touched);
+		touched.delete(first);
+		if (touched.size) {
+			db.update(media).set({ variantOf: first }).where(inArray(media.variantOf, [...touched])).run();
+			for (const [id, g] of group) if (g != null && touched.has(g)) group.set(id, first);
+		}
 		db.update(media).set({ variantOf: first }).where(eq(media.id, m.id)).run();
 		group.set(m.id, first);
 	}
@@ -308,20 +314,16 @@ const NEAR_LINKED = 12; // with a parent/child link on a site
 const ASPECT = 0.03; // max aspect ratio difference without a site link
 
 /**
- * Variants: same picture with small changes (close pHash). Related: parent/child on a site but a different picture.
- * Both ordered by post date. Only media this viewer may see.
+ * The worker's group of this media (same list from every member), ordered by post date. Only media this viewer may see.
+ * Not grouped yet: close pictures and site links of this one.
  */
 export function variantsOf(m: { id: number; phash: string | null; width: number; height: number }, unsafe: boolean, blacklist: string[]) {
-	const linked = linkedIds(m.id);
-	// shortcut: all hashes from the DB per view. Fine up to ~100k media; keep them in memory when it gets slow.
-	// The worker's group is the same from every member, so the list does not change when you step through it.
-	const group = db.all<{ id: number }>(sql`SELECT id FROM media WHERE variant_of = (SELECT variant_of FROM media WHERE id = ${m.id})`).map((r) => r.id);
-	const variants = new Set([m.id, ...group, ...(m.phash ? nearIds({ ...m, phash: m.phash }, hashed(), linked) : [])]);
-	const related = [m.id, ...[...linked].filter((id) => !variants.has(id))];
-	const show = (ids: number[]) => ids.length ? db.all<{ id: number }>(sql`
+	const g = db.all<{ g: number | null }>(sql`SELECT variant_of AS g FROM media WHERE id = ${m.id}`)[0]?.g;
+	const ids = g != null
+		? db.all<{ id: number }>(sql`SELECT id FROM media WHERE variant_of = ${g}`).map((r) => r.id)
+		: (() => { const linked = linkedIds(m.id); return [m.id, ...linked, ...(m.phash ? nearIds({ ...m, phash: m.phash }, hashed(), linked) : [])]; })();
+	// The list holds this media too (the viewer marks it); one item alone is no list.
+	return ids.length < 2 ? [] : db.all<{ id: number }>(sql`
 		SELECT m.id FROM media m WHERE m.id IN (${sql.join(ids.map((x) => sql`${x}`), sql`, `)}) AND ${visibleSql(unsafe, blacklist)}
-		ORDER BY (SELECT min(posted_at) FROM post WHERE media_id = m.id), m.id`).map((r) => r.id) : [];
-	// Both lists hold this media too (the viewer marks it); one item alone is no list.
-	const list = (ids: number[]) => ids.length > 1 ? show(ids) : [];
-	return { variants: list([...variants]), related: list(related) };
+		ORDER BY (SELECT min(posted_at) FROM post WHERE media_id = m.id), m.id`).map((r) => r.id);
 }

@@ -55,10 +55,10 @@ export const load = ({ params, locals, cookies }) => {
 		}];
 	});
 	// CG comics: pages share one background, so pHash finds them "close". A page of the same set is not a variant.
-	const { variants, related } = variantsOf(media, unsafe, blacklist);
+	const variants = variantsOf(media, unsafe, blacklist);
 	return {
 		media, sources, tags, commentary, notes, sets,
-		variants: keep(variants, media.id, inSets), related: keep(related, media.id, inSets),
+		variants: keep(variants, media.id, inSets),
 		canFetch: can(locals, 'admin.subscriptions')
 	};
 };
