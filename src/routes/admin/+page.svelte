@@ -64,7 +64,7 @@
 					</form>
 				</td>
 				<td data-label="Added" class="text-zinc-400">{s.createdAt.toLocaleDateString()}</td>
-				<td class="wide" data-label="Sources"><div class="flex flex-wrap gap-1">
+				<td class="wide" data-label="Sources"><div class="relative flex flex-wrap gap-1">
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
 						{@const state = !st.enabled ? 'off' : st.lastError ? 'error' : st.lastCheckAt ? 'ok' : 'pending'}
 						{@const info = `${st.source}: ${state}\nlast seen id: ${st.maxSeenId}\nchecked: ${fmt(st.lastCheckAt)}${st.lastError ? `\nerror: ${st.lastError}` : ''}`}
@@ -74,7 +74,11 @@
 								<button class="cursor-pointer opacity-70 hover:opacity-100" title="{st.enabled ? 'Stop' : 'Start'} checking {st.source} for this query" aria-label="{st.enabled ? 'Turn off' : 'Turn on'} {st.source}"><Icon name={st.enabled ? 'pause' : 'play'} size={12} /></button>
 							</form>
 							{st.source}
-							<span class="cursor-help opacity-70" title={info} aria-label={info} role="img"><Icon name="info" size={12} /></span>
+							<!-- Same as translation notes: text shows on hover, or on tap (focus) on a phone. Under all pills, so it stays on screen. -->
+							<button type="button" class="group cursor-help opacity-70 outline-none hover:opacity-100 focus:opacity-100" aria-label={info}>
+								<Icon name="info" size={12} />
+								<span class="pointer-events-none absolute left-0 top-full z-10 mt-1 hidden w-max max-w-full whitespace-pre-line rounded-md border border-zinc-700 bg-zinc-900 p-2 text-left text-xs text-zinc-100 group-hover:block group-focus:block">{info}</span>
+							</button>
 						</span>
 					{:else}
 						<em class="text-zinc-500">waiting for worker</em>
