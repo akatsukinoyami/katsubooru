@@ -41,6 +41,14 @@ One SvelteKit app + one worker process. Same code base, same DB.
   e621/Moebooru s/q/e (their `s` = safe). Only `general` (and e621/Moebooru `s`) is safe.
 - Media on several sites with different ratings → take the strictest.
 
+Later (low priority): user accounts.
+- Roles: anonymous (safe only) → user (safe + unsafe) → admin (all + admin pages).
+- Admin sees the user list and can make a user admin.
+- The first account is admin. `ADMIN_PASSWORD` login goes away then.
+- `user` table: name, password hash, role. Sessions in the DB.
+- Prepare now: code checks only `canSeeUnsafe(locals)` and `isAdmin(locals)`.
+  Today both are "logged in"; later they read the role. No other code changes.
+
 ## Repo (public on GitHub)
 
 - No secrets in git. API keys live in the DB, the DB and media live in `data/` (gitignored).
