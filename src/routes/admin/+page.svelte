@@ -24,7 +24,11 @@
 {#if form?.error}<p role="alert" class="mb-3 text-sm text-red-400">{form.error}</p>{/if}
 
 <table class="tbl">
-	<thead><tr><th class="sm:min-w-80">Query</th><th class="wide">Progress per source</th><th></th></tr></thead>
+	<thead><tr>
+		<th class="sm:min-w-80"><a href="?sort=name" class={data.sort === 'name' ? 'text-zinc-100' : 'text-zinc-400'}>Query{data.sort === 'name' ? ' ↑' : ''}</a></th>
+		<th><a href="?sort=date" class={data.sort === 'date' ? 'text-zinc-100' : 'text-zinc-400'}>Added{data.sort === 'date' ? ' ↓' : ''}</a></th>
+		<th class="wide">Progress per source</th><th></th>
+	</tr></thead>
 	<tbody>
 		{#each data.subscriptions as s (s.id)}
 			<tr class:opacity-50={!s.enabled}>
@@ -45,6 +49,7 @@
 						</span>
 					{/if}
 				</td>
+				<td data-label="Added" class="text-zinc-400">{s.createdAt.toLocaleDateString()}</td>
 				<td class="wide" data-label="Progress"><div>
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
 						<div class="flex items-center gap-1.5" class:opacity-50={!st.enabled}>
@@ -61,9 +66,9 @@
 				</div></td>
 				<td>
 					<div class="flex">
-						<form method="POST" action="?/checkNow" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-run btn-sm"><Icon name="reload" />Check now</button></form>
-						<form method="POST" action="?/toggle" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-ghost btn-sm"><Icon name={s.enabled ? 'pause' : 'play'} />{s.enabled ? 'Pause' : 'Resume'}</button></form>
-						<form method="POST" action="?/remove" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-danger btn-sm"><Icon name="delete" />Remove</button></form>
+						<form method="POST" action="?/checkNow" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-run btn-sm" title="Check now" aria-label="Check {s.query} now"><Icon name="reload" /></button></form>
+						<form method="POST" action="?/toggle" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-ghost btn-sm" title={s.enabled ? 'Pause' : 'Resume'} aria-label="{s.enabled ? 'Pause' : 'Resume'} {s.query}"><Icon name={s.enabled ? 'pause' : 'play'} /></button></form>
+						<form method="POST" action="?/remove" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-danger btn-sm" title="Remove" aria-label="Remove {s.query}"><Icon name="delete" /></button></form>
 					</div>
 				</td>
 			</tr>

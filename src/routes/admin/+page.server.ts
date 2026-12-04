@@ -1,12 +1,14 @@
 import { fail } from '@sveltejs/kit';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { normTag } from '#lib/query.ts';
 import { db, schema } from '#lib/server/db/index.ts';
 
 const { subscription, subState } = schema;
 
-export const load = () => ({
-	subscriptions: db.select().from(subscription).orderBy(subscription.query).all(),
+export const load = ({ url }) => ({
+	sort: url.searchParams.get('sort') === 'date' ? 'date' : 'name',
+	subscriptions: db.select().from(subscription)
+		.orderBy(url.searchParams.get('sort') === 'date' ? desc(subscription.createdAt) : subscription.query).all(),
 	states: db.all<{ subscriptionId: number; sourceId: number; source: string; maxSeenId: number; lastCheckAt: number | null; lastError: string | null; enabled: number }>(sql`
 		SELECT ss.subscription_id AS subscriptionId, ss.source_id AS sourceId, s.name AS source, ss.enabled, ss.max_seen_id AS maxSeenId,
 			ss.last_check_at AS lastCheckAt, ss.last_error AS lastError
