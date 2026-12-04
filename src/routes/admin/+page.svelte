@@ -9,6 +9,7 @@
 <div class="mb-3 flex flex-wrap items-center gap-1">
 	<h1 class="mb-0 mr-3">Admin</h1>
 	<a href="/admin/sources" class="btn btn-ghost"><Icon name="source" />Sources and API keys</a>
+	<a href="/admin/tags" class="btn btn-ghost"><Icon name="tags" />Tags</a>
 	<a href="/admin/maintenance" class="btn btn-ghost"><Icon name="maintenance" />Maintenance</a>
 	<span class="flex-1"></span>
 	<span class="text-sm text-zinc-400">{data.totals?.media} media · {data.totals?.posts} posts · {data.totals?.tags} tags</span>

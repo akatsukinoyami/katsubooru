@@ -9,6 +9,7 @@ import { fetchMissingPages, hashMedia, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
 import { HttpError } from './lib/server/sources/http';
 import { ratingFilter, siteRatings } from './lib/rating';
+import { siteTags } from './lib/server/aliases';
 
 const { source, subscription, subState } = schema;
 const LOOP_MS = 60_000;
@@ -44,7 +45,7 @@ async function check({ sub, src, state }: ReturnType<typeof dueChecks>[number]) 
 	let after = state.maxSeenId;
 	const stats = { new: 0, linked: 0, known: 0, skipped: 0 };
 	const adapter = ADAPTERS[src.kind];
-	const query = siteRatings(sub.query, adapter.ratingWords ?? {});
+	const query = siteTags(src.id, siteRatings(sub.query, adapter.ratingWords ?? {}));
 	const allowed = ratingFilter(sub.query);
 	try {
 		for (;;) {

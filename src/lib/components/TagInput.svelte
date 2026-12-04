@@ -7,6 +7,8 @@
 		placeholder = 'tag1 -tag2 {a ~ b} rating:g'
 	}: { value?: string; name?: string; label?: string; placeholder?: string } = $props();
 
+	// Unique per input: a page can have several.
+	const uid = $props.id();
 	type Suggestion = { name: string; type: string; count: number };
 	let suggestions = $state<Suggestion[]>([]);
 	let active = $state(-1);
@@ -69,16 +71,16 @@
 		role="combobox"
 		aria-label={label}
 		aria-expanded={suggestions.length > 0}
-		aria-controls="tag-suggestions"
-		aria-activedescendant={active >= 0 ? `tag-s-${active}` : undefined}
+		aria-controls="{uid}-list"
+		aria-activedescendant={active >= 0 ? `${uid}-${active}` : undefined}
 		oninput={onInput}
 		onkeydown={onKey}
 		onblur={() => setTimeout(close, 150)}
 	/>
 	{#if suggestions.length}
-		<ul id="tag-suggestions" role="listbox" class="absolute inset-x-0 z-10 mt-1 overflow-hidden rounded-md border border-zinc-700 bg-zinc-900 text-sm shadow-lg">
+		<ul id="{uid}-list" role="listbox" class="absolute inset-x-0 z-10 mt-1 overflow-hidden rounded-md border border-zinc-700 bg-zinc-900 text-sm shadow-lg">
 			{#each suggestions as s, i (s.name)}
-				<li id="tag-s-{i}" role="option" aria-selected={i === active} class="{s.type} {i === active ? 'bg-zinc-800' : 'hover:bg-zinc-800'}">
+				<li id="{uid}-{i}" role="option" aria-selected={i === active} class="{s.type} {i === active ? 'bg-zinc-800' : 'hover:bg-zinc-800'}">
 					<button type="button" tabindex="-1" class="flex w-full cursor-pointer justify-between px-2.5 py-1.5" onmousedown={(e) => e.preventDefault()} onclick={() => pick(s)}>
 						<span>{s.name}</span><span class="text-zinc-500">{s.count}</span>
 					</button>

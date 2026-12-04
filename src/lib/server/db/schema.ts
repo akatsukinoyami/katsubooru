@@ -178,3 +178,19 @@ export const setPage = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.setSourceId, t.position] }), index('set_page_md5').on(t.md5)]
 );
+
+// "Site S calls our tag T by this name." Made when the user merges tags.
+// Incoming posts: the site name becomes T. Outgoing queries: T is sent to S as this name.
+export const tagAlias = sqliteTable(
+	'tag_alias',
+	{
+		sourceId: integer('source_id')
+			.notNull()
+			.references(() => source.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		tagId: integer('tag_id')
+			.notNull()
+			.references(() => tag.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.sourceId, t.name] }), index('tag_alias_tag').on(t.tagId), index('tag_alias_name').on(t.name)]
+);

@@ -3,7 +3,7 @@
 import {
 	mdiMagnify, mdiCog, mdiApplicationCogOutline, mdiLogin, mdiLogout, mdiPlus, mdiTrashCanOutline, mdiReload,
 	mdiPause, mdiPlay, mdiContentSave, mdiArrowLeft, mdiChevronLeft, mdiChevronRight,
-	mdiDownload, mdiOpenInNew, mdiPostOutline, mdiBookOpenPageVariantOutline, mdiPencil, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle
+	mdiDownload, mdiOpenInNew, mdiPostOutline, mdiBookOpenPageVariantOutline, mdiPencil, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle, mdiTagMultipleOutline, mdiCallMerge
 } from '@mdi/js';
 
 export const ICONS = {
@@ -28,6 +28,8 @@ export const ICONS = {
 	external: mdiOpenInNew,
 	source: mdiDatabaseOutline,
 	maintenance: mdiWrenchOutline,
-	error: mdiAlertCircle
+	error: mdiAlertCircle,
+	tags: mdiTagMultipleOutline,
+	merge: mdiCallMerge
 };
 export type IconName = keyof typeof ICONS;

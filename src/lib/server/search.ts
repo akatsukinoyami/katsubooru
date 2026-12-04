@@ -7,7 +7,8 @@ export const PAGE_SIZE = 60;
 
 export const hasAnyTag = (names: string[]) => sql`EXISTS (
 	SELECT 1 FROM post p JOIN post_tag pt ON pt.post_id = p.id JOIN tag t ON t.id = pt.tag_id
-	WHERE p.media_id = m.id AND t.name IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)}))`;
+	WHERE p.media_id = m.id AND (t.name IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)})
+		OR t.id IN (SELECT tag_id FROM tag_alias WHERE name IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)}))))`;
 
 // Site names are matched like tags: lower case, spaces as `_`.
 const onSite = (name: string) => sql`EXISTS (

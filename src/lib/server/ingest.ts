@@ -5,6 +5,7 @@ import { MEDIA_DIR, THUMB_DIR } from './config';
 import { db, schema } from './db';
 import { normTag } from '../query';
 import { strictest } from '../rating';
+import { aliasIds } from './aliases';
 import { ADAPTERS } from './sources';
 import { politeFetch } from './sources/http';
 import type { SiteMeta, SitePost, SourceRow } from './sources/types';
@@ -57,15 +58,19 @@ async function downloadMedia(src: SourceRow, p: SitePost): Promise<number> {
 	return row.id;
 }
 
-function tagIds(tags: SitePost['tags']): number[] {
+function tagIds(src: SourceRow, tags: SitePost['tags']): number[] {
 	if (!tags.length) return [];
-	const names = [...new Set(tags.map((t) => normTag(t.name)))];
+	const all = [...new Set(tags.map((t) => normTag(t.name)))];
+	const aliased = aliasIds(src.id, all);
+	const names = all.filter((n) => !aliased.has(n));
+	if (!names.length) return [...new Set(aliased.values())];
 	const typeOf = new Map(tags.map((t) => [normTag(t.name), t.type]));
 	db.insert(tag)
 		.values(names.map((name) => ({ name, type: typeOf.get(name) ?? 'general' })))
 		.onConflictDoNothing()
 		.run();
-	return db.select({ id: tag.id }).from(tag).where(inArray(tag.name, names)).all().map((r) => r.id);
+	const ids = db.select({ id: tag.id }).from(tag).where(inArray(tag.name, names)).all().map((r) => r.id);
+	return [...new Set([...ids, ...aliased.values()])];
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -97,7 +102,7 @@ export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'link
 
 	const existing = db.select({ id: media.id, rating: media.rating }).from(media).where(eq(media.md5, p.md5)).get();
 	const mediaId = existing?.id ?? (await downloadMedia(src, p));
-	const ids = tagIds(p.tags);
+	const ids = tagIds(src, p.tags);
 
 	db.transaction((tx) => {
 		const [row] = tx
