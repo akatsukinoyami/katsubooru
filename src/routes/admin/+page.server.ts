@@ -5,10 +5,20 @@ import { db, schema } from '#lib/server/db/index.ts';
 
 const { subscription, subState } = schema;
 
-export const load = ({ url }) => ({
-	sort: url.searchParams.get('sort') === 'date' ? 'date' : 'name',
-	subscriptions: db.select().from(subscription)
-		.orderBy(url.searchParams.get('sort') === 'date' ? desc(subscription.createdAt) : subscription.query).all(),
+const SORTS = {
+	name: [subscription.query],
+	date: [desc(subscription.createdAt)],
+	stars: [desc(subscription.stars), subscription.query]
+};
+
+type Sort = keyof typeof SORTS;
+
+export const load = ({ url }) => {
+	const p = url.searchParams.get('sort');
+	const sort: Sort = p === 'date' || p === 'stars' ? p : 'name';
+	return {
+		sort,
+		subscriptions: db.select().from(subscription).orderBy(...SORTS[sort]).all(),
 	states: db.all<{ subscriptionId: number; sourceId: number; source: string; maxSeenId: number; lastCheckAt: number | null; lastError: string | null; enabled: number }>(sql`
 		SELECT ss.subscription_id AS subscriptionId, ss.source_id AS sourceId, s.name AS source, ss.enabled, ss.max_seen_id AS maxSeenId,
 			ss.last_check_at AS lastCheckAt, ss.last_error AS lastError
@@ -16,7 +26,8 @@ export const load = ({ url }) => ({
 	// db.get on raw SQL returns a value array, so take the first row of db.all.
 	totals: db.all<{ media: number; posts: number; tags: number }>(sql`
 		SELECT (SELECT count(*) FROM media) AS media, (SELECT count(*) FROM post) AS posts, (SELECT count(*) FROM tag) AS tags`)[0]
-});
+	};
+};
 
 const idOf = async (request: Request) => Number((await request.formData()).get('id'));
 
@@ -42,6 +53,12 @@ export const actions = {
 			tx.update(subState).set({ maxSeenId: 0, lastCheckAt: null, enabled: sql`enabled OR last_error IS NOT NULL`, lastError: null })
 				.where(eq(subState.subscriptionId, id)).run();
 		});
+	},
+	// Same star again = clear it.
+	stars: async ({ request }) => {
+		const f = await request.formData();
+		const n = Math.max(0, Math.min(5, Number(f.get('stars')) || 0));
+		db.update(subscription).set({ stars: sql`CASE WHEN stars = ${n} THEN 0 ELSE ${n} END` }).where(eq(subscription.id, Number(f.get('id')))).run();
 	},
 	toggle: async ({ request }) => {
 		const id = await idOf(request);

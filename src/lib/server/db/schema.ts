@@ -19,6 +19,8 @@ export const subscription = sqliteTable('subscription', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
 	query: text('query').notNull().unique(),
 	enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+	// The user's own score of this query (0 = none, 1–5 stars). Only for sorting the admin list.
+	stars: integer('stars').notNull().default(0),
 	createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 });
 

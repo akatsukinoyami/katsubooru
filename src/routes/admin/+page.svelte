@@ -5,6 +5,8 @@
 	let { data, form } = $props();
 	const fmt = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : 'pending');
 	let editing = $state<number | null>(null);
+	// Keep the sort in the action URL: a form post without JS reloads the page from this URL.
+	const act = (name: string) => `?/${name}&sort=${data.sort}`;
 </script>
 
 <div class="mb-3 flex flex-wrap items-center gap-1">
@@ -17,7 +19,7 @@
 </div>
 
 <h2>Subscriptions</h2>
-<form method="POST" action="?/add" use:enhance class="mb-3 flex max-w-xl items-center gap-2">
+<form method="POST" action={act('add')} use:enhance class="mb-3 flex max-w-xl items-center gap-2">
 	<input class="input" name="query" placeholder="tag query, e.g. cat_ears" required aria-label="New subscription query" />
 	<button class="btn"><Icon name="add" />Add</button>
 </form>
@@ -26,6 +28,7 @@
 <table class="tbl">
 	<thead><tr>
 		<th class="sm:min-w-80"><a href="?sort=name" class={data.sort === 'name' ? 'text-zinc-100' : 'text-zinc-400'}>Query{data.sort === 'name' ? ' ↑' : ''}</a></th>
+		<th><a href="?sort=stars" class={data.sort === 'stars' ? 'text-zinc-100' : 'text-zinc-400'}>Stars{data.sort === 'stars' ? ' ↓' : ''}</a></th>
 		<th><a href="?sort=date" class={data.sort === 'date' ? 'text-zinc-100' : 'text-zinc-400'}>Added{data.sort === 'date' ? ' ↓' : ''}</a></th>
 		<th class="wide">Progress per source</th><th></th>
 	</tr></thead>
@@ -34,7 +37,7 @@
 			<tr class:opacity-50={!s.enabled}>
 				<td data-label="Query" class="sm:min-w-80">
 					{#if editing === s.id}
-						<form method="POST" action="?/edit" class="flex items-center gap-1"
+						<form method="POST" action={act('edit')} class="flex items-center gap-1"
 							use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') editing = null; }}>
 							<input type="hidden" name="id" value={s.id} />
 							<!-- svelte-ignore a11y_autofocus -->
@@ -49,11 +52,22 @@
 						</span>
 					{/if}
 				</td>
+				<td data-label="Stars">
+					<form method="POST" action={act('stars')} use:enhance class="flex">
+						<input type="hidden" name="id" value={s.id} />
+						{#each [1, 2, 3, 4, 5] as n (n)}
+							<button name="stars" value={n} class="cursor-pointer {n <= s.stars ? 'text-amber-400' : 'text-zinc-600 hover:text-zinc-300'}"
+								title={n === s.stars ? 'Clear stars' : `${n} of 5`} aria-label="{n} stars for {s.query}" aria-pressed={n === s.stars}>
+								<Icon name={n <= s.stars ? 'star' : 'starOff'} size={16} />
+							</button>
+						{/each}
+					</form>
+				</td>
 				<td data-label="Added" class="text-zinc-400">{s.createdAt.toLocaleDateString()}</td>
 				<td class="wide" data-label="Progress"><div>
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
 						<div class="flex items-center gap-1.5" class:opacity-50={!st.enabled}>
-							<form method="POST" action="?/toggleSource" use:enhance class="contents">
+							<form method="POST" action={act('toggleSource')} use:enhance class="contents">
 								<input type="hidden" name="id" value={s.id} /><input type="hidden" name="source" value={st.sourceId} /><input type="hidden" name="on" value={st.enabled ? '0' : '1'} />
 								<button class="cursor-pointer text-zinc-400 hover:text-zinc-100" title="{st.enabled ? 'Stop' : 'Start'} checking {st.source} for this query" aria-label="{st.enabled ? 'Turn off' : 'Turn on'} {st.source}"><Icon name={st.enabled ? 'pause' : 'play'} size={14} /></button>
 							</form>
@@ -66,9 +80,9 @@
 				</div></td>
 				<td>
 					<div class="flex">
-						<form method="POST" action="?/checkNow" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-run btn-sm" title="Check now" aria-label="Check {s.query} now"><Icon name="reload" /></button></form>
-						<form method="POST" action="?/toggle" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-ghost btn-sm" title={s.enabled ? 'Pause' : 'Resume'} aria-label="{s.enabled ? 'Pause' : 'Resume'} {s.query}"><Icon name={s.enabled ? 'pause' : 'play'} /></button></form>
-						<form method="POST" action="?/remove" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-danger btn-sm" title="Remove" aria-label="Remove {s.query}"><Icon name="delete" /></button></form>
+						<form method="POST" action={act('checkNow')} use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-run btn-sm" title="Check now" aria-label="Check {s.query} now"><Icon name="reload" /></button></form>
+						<form method="POST" action={act('toggle')} use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-ghost btn-sm" title={s.enabled ? 'Pause' : 'Resume'} aria-label="{s.enabled ? 'Pause' : 'Resume'} {s.query}"><Icon name={s.enabled ? 'pause' : 'play'} /></button></form>
+						<form method="POST" action={act('remove')} use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-danger btn-sm" title="Remove" aria-label="Remove {s.query}"><Icon name="delete" /></button></form>
 					</div>
 				</td>
 			</tr>
