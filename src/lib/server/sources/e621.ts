@@ -100,6 +100,8 @@ async function get<T>(src: SourceRow, url: URL) {
 // Site rule: max 2 req/s, and a User-Agent that names the project and the user.
 export const e621: Adapter = {
 	minIntervalMs: 1000,
+	// Their `s` (safe) is our general. They have no sensitive.
+	ratingWords: { g: 's' },
 	apiUserLabel: 'Username',
 	headers(src): Record<string, string> {
 		if (!src.apiUser) return {};

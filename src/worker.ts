@@ -8,6 +8,7 @@ import { backfillMeta, repairQueued } from './lib/server/maintenance';
 import { fetchMissingPages, hashMedia, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
 import { HttpError } from './lib/server/sources/http';
+import { ratingFilter, siteRatings } from './lib/rating';
 
 const { source, subscription, subState } = schema;
 const LOOP_MS = 60_000;
@@ -41,13 +42,16 @@ function dueChecks() {
 async function check({ sub, src, state }: ReturnType<typeof dueChecks>[number]) {
 	const where = and(eq(subState.subscriptionId, sub.id), eq(subState.sourceId, src.id));
 	let after = state.maxSeenId;
-	const stats = { new: 0, linked: 0, known: 0 };
+	const stats = { new: 0, linked: 0, known: 0, skipped: 0 };
+	const adapter = ADAPTERS[src.kind];
+	const query = siteRatings(sub.query, adapter.ratingWords ?? {});
+	const allowed = ratingFilter(sub.query);
 	try {
 		for (;;) {
-			const { posts, lastId } = await ADAPTERS[src.kind].fetchAfter(src, sub.query, after);
+			const { posts, lastId } = await adapter.fetchAfter(src, query, after);
 			if (lastId === after) break;
 			// Oldest first, so a crash never skips a post.
-			for (const p of posts.sort((a, b) => a.id - b.id)) stats[await ingest(src, p)]++;
+			for (const p of posts.sort((a, b) => a.id - b.id)) stats[allowed(p.rating) ? await ingest(src, p) : 'skipped']++;
 			after = lastId;
 			db.update(subState).set({ maxSeenId: after }).where(where).run();
 		}

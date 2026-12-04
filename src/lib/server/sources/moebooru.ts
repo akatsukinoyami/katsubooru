@@ -60,6 +60,8 @@ async function get<T>(src: SourceRow, path: string, params: Record<string, strin
 // No rate limit is published. 1 req/s, same as the other sites.
 export const moebooru: Adapter = {
 	minIntervalMs: 1000,
+	// Their `s` (safe) is our general. They have no sensitive.
+	ratingWords: { g: 's' },
 	// Reads need no account. Login uses a salted password hash, not an API key: we do not support it.
 	apiUserLabel: 'Not used (leave empty)',
 	headers: () => ({}),

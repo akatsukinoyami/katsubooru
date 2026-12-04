@@ -38,6 +38,8 @@ export type Adapter = {
 	minIntervalMs: number;
 	/** What the admin types into "API user": sites differ (login name vs numeric id). */
 	apiUserLabel: string;
+	/** How the site spells our ratings in `rating:` search, where it differs. */
+	ratingWords?: Partial<Record<Rating, string>>;
 	/** Extra request headers, e.g. auth and a User-Agent the site asks for. */
 	headers(src: SourceRow): Record<string, string>;
 	/** Link to the post page on the site. */
