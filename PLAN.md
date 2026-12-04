@@ -21,8 +21,9 @@ Next, in order:
 5. Tag aliases + merge suggestions page.
 6. User accounts and roles.
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
-   (like booru blacklists). Done for search: a cookie per browser, set on `/settings`.
-   Left: hide in sets/pools, and move the list to the user row when accounts exist.
+   (like booru blacklists). Anonymous: a cookie per browser, set on `/settings` (done, search only).
+   Logged in: the list lives in the user row, not in the cookie (comes with accounts, step 6).
+   Left: hide in sets/pools.
 
 ## Goals
 
