@@ -33,11 +33,11 @@
 	<tbody>
 		{#each data.sources as s (s.id)}
 			<tr class:opacity-50={!s.enabled}>
-				<td>{s.name}</td>
-				<td>{s.kind}</td>
-				<td class="wide"><a href={s.baseUrl} target="_blank" rel="noreferrer">{s.baseUrl}</a></td>
-				<td><span class="tag" class:tag-off={!s.hasKey}>{s.hasKey ? 'set' : 'none'}</span></td>
-				<td><span class="tag" class:tag-off={!s.enabled}>{s.enabled ? 'on' : 'off'}</span></td>
+				<td data-label="Name">{s.name}</td>
+				<td data-label="Kind">{s.kind}</td>
+				<td class="wide" data-label="Base URL"><a href={s.baseUrl} target="_blank" rel="noreferrer">{s.baseUrl}</a></td>
+				<td data-label="API key"><span class="tag" class:tag-off={!s.hasKey}>{s.hasKey ? 'set' : 'none'}</span></td>
+				<td data-label="Status"><span class="tag" class:tag-off={!s.enabled}>{s.enabled ? 'on' : 'off'}</span></td>
 				<td><button class="btn btn-ghost btn-sm" onclick={() => open(s)}><Icon name="edit" />Edit</button></td>
 			</tr>
 		{:else}

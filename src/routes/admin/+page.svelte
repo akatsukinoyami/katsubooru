@@ -26,8 +26,8 @@
 	<tbody>
 		{#each data.subscriptions as s (s.id)}
 			<tr class:opacity-50={!s.enabled}>
-				<td><a href="/?q={encodeURIComponent(s.query)}">{s.query}</a></td>
-				<td class="wide">
+				<td data-label="Query"><a href="/?q={encodeURIComponent(s.query)}">{s.query}</a></td>
+				<td class="wide" data-label="Progress"><div>
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
 						<div class="flex items-center gap-1.5">
 							{st.source}: id &gt; {st.maxSeenId}, checked {fmt(st.lastCheckAt)}
@@ -36,7 +36,7 @@
 					{:else}
 						<em class="text-zinc-500">waiting for worker</em>
 					{/each}
-				</td>
+				</div></td>
 				<td>
 					<div class="flex">
 						<form method="POST" action="?/checkNow" use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-run btn-sm"><Icon name="reload" />Check now</button></form>
