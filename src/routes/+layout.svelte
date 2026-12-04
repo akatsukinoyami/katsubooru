@@ -6,7 +6,7 @@
 
 	let { children, data } = $props();
 	const tab = (on: boolean) =>
-		`inline-flex size-9 items-center justify-center rounded-md no-underline ${on ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
+		`inline-flex h-7 items-center rounded-md px-2.5 no-underline ${on ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
 </script>
 
 <svelte:head>
