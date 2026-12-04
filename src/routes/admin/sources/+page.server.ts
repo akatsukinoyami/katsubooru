@@ -1,7 +1,8 @@
 import { fail } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import { db, schema } from '#lib/server/db/index.ts';
 import { ADAPTERS } from '#lib/server/sources/index.ts';
+import { TOO_MANY_TAGS } from '#lib/server/sources/types.ts';
 
 const { source } = schema;
 
@@ -39,6 +40,9 @@ export const actions = {
 		const apiKey = f.get('clearKey') === 'on' ? { apiKey: null } : key ? { apiKey: key } : {};
 		if (id) db.update(source).set({ ...r.values, ...apiKey }).where(eq(source.id, id)).run();
 		else db.insert(source).values({ ...r.values, ...apiKey }).run();
+		// A new key or account can have a higher tag limit: try the skipped queries again.
+		if (id) db.update(schema.subState).set({ lastError: null, lastCheckAt: null })
+			.where(and(eq(schema.subState.sourceId, id), like(schema.subState.lastError, `${TOO_MANY_TAGS}%`))).run();
 	},
 	remove: async ({ request }) => {
 		db.delete(source).where(eq(source.id, Number((await request.formData()).get('id')))).run();

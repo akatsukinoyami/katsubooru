@@ -1,7 +1,7 @@
 import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
 import { politeFetch } from './http';
-import type { Adapter, SitePool, SitePost, SourceRow } from './types';
+import { TOO_MANY_TAGS, type Adapter, type SitePool, type SitePost, type SourceRow } from './types';
 
 type DanbooruPost = {
 	id: number;
@@ -114,7 +114,11 @@ export const danbooru: Adapter = {
 		url.searchParams.set('page', `a${afterId}`);
 		url.searchParams.set('only', ONLY);
 		await ensureUserId(src);
-		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src));
+		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src)).catch((e: Error) => {
+			// The limit depends on the account level (no account 2, Member 3, Gold+ none).
+			const max = e.message.match(/more than (\d+) tags/)?.[1];
+			throw max ? new Error(`${TOO_MANY_TAGS}: max ${max} with this account. Not checked here until you edit this source or press Check now.`) : e;
+		});
 		const raw = (await res.json()) as DanbooruPost[];
 		return {
 			posts: raw.map(mapDanbooru).filter((p): p is SitePost => p !== null),

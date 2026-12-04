@@ -89,6 +89,9 @@
     .tbl tr { @apply mb-2 block rounded-md border border-zinc-800 p-2; }
     .tbl td, .tbl td:not(.wide) { @apply flex w-full gap-2 border-0 px-0 py-0.5 whitespace-normal; }
     .tbl td[data-label]::before { content: attr(data-label); @apply w-20 shrink-0 text-zinc-400; }
+    /* The buttons cell (no label): buttons share the full card width. */
+    .tbl td:not([data-label]) > *, .tbl td:not([data-label]) form { @apply flex-1; }
+    .tbl td:not([data-label]) .btn { @apply w-full justify-center; }
   }
 
   /* Booru tag types, same colours as the big boorus. */

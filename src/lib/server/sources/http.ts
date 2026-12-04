@@ -24,7 +24,12 @@ export async function politeFetch(
 			await Bun.sleep(RETRY_429_MS);
 			continue;
 		}
-		if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${new URL(url).pathname}`);
+		if (!res.ok) {
+			// Keep the site's own reason (Danbooru: {"message": "You cannot search for more than 2 tags…"}).
+			const msg = await res.text().then((t) => JSON.parse(t).message as unknown, () => undefined);
+			const why = typeof msg === 'string' ? `: ${msg.slice(0, 200)}` : '';
+			throw new Error(`${res.status} ${res.statusText} for ${new URL(url).pathname}${why}`);
+		}
 		return res;
 	}
 }
