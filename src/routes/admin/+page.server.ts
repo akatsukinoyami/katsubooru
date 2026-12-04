@@ -18,11 +18,28 @@ export const load = () => ({
 
 const idOf = async (request: Request) => Number((await request.formData()).get('id'));
 
+const queryOf = (f: FormData) => String(f.get('query') ?? '').split(/\s+/).map(normTag).filter(Boolean).join(' ');
+
 export const actions = {
 	add: async ({ request }) => {
-		const query = String((await request.formData()).get('query') ?? '').split(/\s+/).map(normTag).filter(Boolean).join(' ');
+		const query = queryOf(await request.formData());
 		if (!query) return fail(400, { error: 'Empty query' });
 		db.insert(subscription).values({ query }).onConflictDoNothing().run();
+	},
+	// New query = new results: every site starts again from id 0. Known posts are not downloaded again.
+	// Sites that refused the old query get a new try; sites turned off by hand stay off.
+	edit: async ({ request }) => {
+		const f = await request.formData();
+		const id = Number(f.get('id'));
+		const query = queryOf(f);
+		if (!query) return fail(400, { error: 'Empty query' });
+		if (db.select().from(subscription).where(and(eq(subscription.query, query), sql`${subscription.id} != ${id}`)).get())
+			return fail(400, { error: `"${query}" is already a subscription` });
+		db.transaction((tx) => {
+			tx.update(subscription).set({ query }).where(eq(subscription.id, id)).run();
+			tx.update(subState).set({ maxSeenId: 0, lastCheckAt: null, enabled: sql`enabled OR last_error IS NOT NULL`, lastError: null })
+				.where(eq(subState.subscriptionId, id)).run();
+		});
 	},
 	toggle: async ({ request }) => {
 		const id = await idOf(request);

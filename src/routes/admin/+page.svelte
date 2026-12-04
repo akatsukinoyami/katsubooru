@@ -4,6 +4,7 @@
 
 	let { data, form } = $props();
 	const fmt = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : 'pending');
+	let editing = $state<number | null>(null);
 </script>
 
 <div class="mb-3 flex flex-wrap items-center gap-1">
@@ -27,7 +28,23 @@
 	<tbody>
 		{#each data.subscriptions as s (s.id)}
 			<tr class:opacity-50={!s.enabled}>
-				<td data-label="Query"><a href="/?q={encodeURIComponent(s.query)}">{s.query}</a></td>
+				<td data-label="Query">
+					{#if editing === s.id}
+						<form method="POST" action="?/edit" class="flex items-center gap-1"
+							use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') editing = null; }}>
+							<input type="hidden" name="id" value={s.id} />
+							<!-- svelte-ignore a11y_autofocus -->
+							<input class="input" name="query" value={s.query} required autofocus aria-label="Query" />
+							<button class="btn btn-sm" title="Save; every site checks this query again from the start"><Icon name="save" />Save</button>
+							<button type="button" class="btn btn-ghost btn-sm" onclick={() => (editing = null)}>Cancel</button>
+						</form>
+					{:else}
+						<span class="inline-flex items-center gap-1.5">
+							<a href="/?q={encodeURIComponent(s.query)}">{s.query}</a>
+							<button class="cursor-pointer text-zinc-400 hover:text-zinc-100" title="Edit query" aria-label="Edit query {s.query}" onclick={() => (editing = s.id)}><Icon name="edit" size={14} /></button>
+						</span>
+					{/if}
+				</td>
 				<td class="wide" data-label="Progress"><div>
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
 						<div class="flex items-center gap-1.5" class:opacity-50={!st.enabled}>
