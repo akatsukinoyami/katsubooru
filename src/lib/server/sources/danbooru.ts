@@ -1,7 +1,7 @@
 import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
 import { politeFetch } from './http';
-import type { Adapter, SitePost } from './types';
+import type { Adapter, SitePost, SourceRow } from './types';
 
 type DanbooruPost = {
 	id: number;
@@ -45,17 +45,28 @@ export function mapDanbooru(p: DanbooruPost): SitePost | null {
 	};
 }
 
+// The site wants the account's numeric id in the User-Agent. Looked up once per login.
+const userIds = new Map<string, number>();
+const userKey = (src: SourceRow) => `${src.id}:${src.apiUser}`;
+const auth = (src: SourceRow) => ({ Authorization: `Basic ${btoa(`${src.apiUser}:${src.apiKey}`)}` });
+
+async function ensureUserId(src: SourceRow) {
+	if (!src.apiUser || !src.apiKey || userIds.has(userKey(src))) return;
+	const res = await politeFetch(src.id, danbooru.minIntervalMs, new URL('/profile.json', src.baseUrl), auth(src));
+	const { id } = (await res.json()) as { id?: number };
+	if (typeof id !== 'number') throw new Error('Danbooru login failed: /profile.json has no user id');
+	userIds.set(userKey(src), id);
+}
+
 // docs/sources/danbooru.md: global read limit 10 req/s for bursts, ~1 req/s for long sessions.
 export const danbooru: Adapter = {
 	minIntervalMs: 1000,
-	headers: (src): Record<string, string> =>
-		src.apiUser && src.apiKey
-			? {
-					// Basic auth keeps the key out of URLs and logs. The site asks for the user in the User-Agent.
-					Authorization: `Basic ${btoa(`${src.apiUser}:${src.apiKey}`)}`,
-					'User-Agent': `${USER_AGENT} (user ${src.apiUser})`
-				}
-			: {},
+	headers(src): Record<string, string> {
+		const id = userIds.get(userKey(src));
+		if (!src.apiUser || !src.apiKey || id === undefined) return {};
+		// Basic auth keeps the key out of URLs and logs.
+		return { ...auth(src), 'User-Agent': `${USER_AGENT} (user #${id})` };
+	},
 	postUrl: (src, id) => new URL(`/posts/${id}`, src.baseUrl).href,
 	async fetchAfter(src, query, afterId) {
 		const url = new URL('/posts.json', src.baseUrl);
@@ -63,6 +74,7 @@ export const danbooru: Adapter = {
 		url.searchParams.set('limit', '200');
 		// page=aN: the posts right after id N (returned newest first).
 		url.searchParams.set('page', `a${afterId}`);
+		await ensureUserId(src);
 		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src));
 		const raw = (await res.json()) as DanbooruPost[];
 		return {
