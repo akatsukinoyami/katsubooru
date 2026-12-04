@@ -46,8 +46,18 @@ Later (low priority): user accounts.
 - Admin sees the user list and can make a user admin.
 - The first account is admin. `ADMIN_PASSWORD` login goes away then.
 - `user` table: name, password hash, role. Sessions in the DB.
-- Prepare now: code checks only `canSeeUnsafe(locals)` and `isAdmin(locals)`.
-  Today both are "logged in"; later they read the role. No other code changes.
+- Prepare now: one check `can(locals, perm)`. Roles → permissions map is a constant in code:
+  ```ts
+  type Perm = 'media.unsafe' | 'admin.sources' | 'admin.subscriptions' | 'admin.tags' | 'admin.users';
+  const ROLE_PERMS: Record<Role, Perm[]> = {
+    anon: [],
+    user: ['media.unsafe'],
+    admin: ['media.unsafe', 'admin.sources', 'admin.subscriptions', 'admin.tags', 'admin.users'],
+  };
+  ```
+  `Perm` is a type, so a typo is a compile error.
+  Today: logged in by `ADMIN_PASSWORD` = admin, else anon. Later only the role source changes.
+  Not planned: roles and permissions editable in the DB/UI (add only if really needed).
 
 ## Repo (public on GitHub)
 
