@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseQuery } from './query';
+import { parseBlacklist, parseQuery } from './query';
 import { strictest } from './rating';
 
 test('parseQuery: and, not, or, rating', () => {
@@ -15,4 +15,9 @@ test('parseQuery: and, not, or, rating', () => {
 test('strictest rating wins', () => {
 	expect(strictest('g', 'q', 's')).toBe('q');
 	expect(strictest('g')).toBe('g');
+});
+
+test('parseBlacklist', () => {
+	expect(parseBlacklist(' Gore  gore\tsketch ')).toEqual(['gore', 'sketch']);
+	expect(parseBlacklist(undefined)).toEqual([]);
 });

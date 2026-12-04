@@ -21,7 +21,8 @@ Next, in order:
 5. Tag aliases + merge suggestions page.
 6. User accounts and roles.
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
-   (like booru blacklists). Before accounts exist: one list in admin settings.
+   (like booru blacklists). Done for search: a cookie per browser, set on `/settings`.
+   Left: hide in sets/pools, and move the list to the user row when accounts exist.
 
 ## Goals
 

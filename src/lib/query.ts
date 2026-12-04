@@ -29,3 +29,9 @@ export function parseQuery(q: string): ParsedQuery {
 	}
 	return res;
 }
+
+export const BLACKLIST_COOKIE = 'blacklist';
+
+/** Blacklist cookie: tags split on spaces. Bad or empty input gives []. */
+export const parseBlacklist = (s: string | undefined) =>
+	[...new Set((s ?? '').split(/\s+/).map(normTag).filter(Boolean))];

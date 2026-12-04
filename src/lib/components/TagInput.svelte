@@ -1,6 +1,11 @@
 <script lang="ts">
 	// Search box with tag autocomplete. Without JS it is a plain text input.
-	let { value = $bindable('') }: { value?: string } = $props();
+	let {
+		value = $bindable(''),
+		name = 'q',
+		label = 'Search tags',
+		placeholder = 'tag1 -tag2 {a ~ b} rating:g'
+	}: { value?: string; name?: string; label?: string; placeholder?: string } = $props();
 
 	type Suggestion = { name: string; type: string; count: number };
 	let suggestions = $state<Suggestion[]>([]);
@@ -57,12 +62,12 @@
 		bind:this={input}
 		bind:value
 		class="input"
-		name="q"
+		{name}
 		type="search"
-		placeholder="tag1 -tag2 {'{'}a ~ b{'}'} rating:g"
+		{placeholder}
 		autocomplete="off"
 		role="combobox"
-		aria-label="Search tags"
+		aria-label={label}
 		aria-expanded={suggestions.length > 0}
 		aria-controls="tag-suggestions"
 		aria-activedescendant={active >= 0 ? `tag-s-${active}` : undefined}
