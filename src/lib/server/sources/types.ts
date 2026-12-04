@@ -1,0 +1,36 @@
+import type { Rating } from '../db/schema';
+
+/** A post as one site reports it, already mapped to our fields. */
+export type SitePost = {
+	id: number;
+	md5: string;
+	fileUrl: string;
+	ext: string;
+	width: number;
+	height: number;
+	size: number;
+	rating: Rating;
+	score: number | null;
+	artistUrl: string | null;
+	postedAt: Date | null;
+	tags: { name: string; type: string }[];
+};
+
+export type SourceRow = {
+	id: number;
+	kind: 'danbooru';
+	baseUrl: string;
+	apiUser: string | null;
+	apiKey: string | null;
+	minIntervalMs: number;
+};
+
+export type Adapter = {
+	/** Link to the post page on the site. */
+	postUrl(src: SourceRow, postId: number): string;
+	/**
+	 * Posts with id > afterId, at most one page. Empty = nothing new.
+	 * `lastId` is the highest id the site returned, also for posts we skip (no file).
+	 */
+	fetchAfter(src: SourceRow, query: string, afterId: number): Promise<{ posts: SitePost[]; lastId: number }>;
+};

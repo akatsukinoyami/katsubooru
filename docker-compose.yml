@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    command: bun build/index.js
+    env_file: .env
+    ports: ['3000:3000']
+    volumes: ['./data:/app/data']
+    restart: unless-stopped
+  worker:
+    build: .
+    command: bun src/worker.ts
+    env_file: .env
+    volumes: ['./data:/app/data']
+    restart: unless-stopped

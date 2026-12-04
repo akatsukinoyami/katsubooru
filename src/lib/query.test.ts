@@ -1,0 +1,18 @@
+import { expect, test } from 'bun:test';
+import { parseQuery } from './query';
+import { strictest } from './rating';
+
+test('parseQuery: and, not, or, rating', () => {
+	expect(parseQuery('Blue_Hair {cat_ears ~ neko ears} -sketch rating:safe')).toEqual({
+		groups: [['cat_ears', 'neko_ears'], ['blue_hair']],
+		exclude: ['sketch'],
+		rating: 'g'
+	});
+	expect(parseQuery('  ')).toEqual({ groups: [], exclude: [] });
+	expect(parseQuery('rating:nonsense -').groups).toEqual([['-']]);
+});
+
+test('strictest rating wins', () => {
+	expect(strictest('g', 'q', 's')).toBe('q');
+	expect(strictest('g')).toBe('g');
+});

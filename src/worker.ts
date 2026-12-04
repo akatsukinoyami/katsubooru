@@ -1,0 +1,66 @@
+// Background worker: checks every subscription on every enabled source, downloads new posts.
+// Run: bun src/worker.ts
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { CHECK_INTERVAL_HOURS } from './lib/server/config';
+import { db, schema } from './lib/server/db';
+import { ingest, recountTags } from './lib/server/ingest';
+import { ADAPTERS } from './lib/server/sources';
+
+const { source, subscription, subState } = schema;
+const LOOP_MS = 60_000;
+
+/** Make sure every (enabled subscription, enabled source) pair has a state row. */
+function ensureStates() {
+	db.run(sql`
+		INSERT OR IGNORE INTO sub_state (subscription_id, source_id)
+		SELECT s.id, src.id FROM subscription s, source src WHERE s.enabled = 1 AND src.enabled = 1
+	`);
+}
+
+function dueChecks() {
+	const before = new Date(Date.now() - CHECK_INTERVAL_HOURS * 3600_000);
+	return db
+		.select({ sub: subscription, src: source, state: subState })
+		.from(subState)
+		.innerJoin(subscription, eq(subscription.id, subState.subscriptionId))
+		.innerJoin(source, eq(source.id, subState.sourceId))
+		.where(
+			and(
+				eq(subscription.enabled, true),
+				eq(source.enabled, true),
+				or(isNull(subState.lastCheckAt), lt(subState.lastCheckAt, before))
+			)
+		)
+		.all();
+}
+
+async function check({ sub, src, state }: ReturnType<typeof dueChecks>[number]) {
+	const where = and(eq(subState.subscriptionId, sub.id), eq(subState.sourceId, src.id));
+	let after = state.maxSeenId;
+	const stats = { new: 0, linked: 0, known: 0 };
+	try {
+		for (;;) {
+			const { posts, lastId } = await ADAPTERS[src.kind].fetchAfter(src, sub.query, after);
+			if (lastId === after) break;
+			// Oldest first, so a crash never skips a post.
+			for (const p of posts.sort((a, b) => a.id - b.id)) stats[await ingest(src, p)]++;
+			after = lastId;
+			db.update(subState).set({ maxSeenId: after }).where(where).run();
+		}
+		db.update(subState).set({ lastCheckAt: new Date(), lastError: null }).where(where).run();
+	} catch (e) {
+		// Progress so far is saved; next loop starts from maxSeenId. Wait a full interval before retry.
+		db.update(subState).set({ lastCheckAt: new Date(), lastError: String(e) }).where(where).run();
+		console.error(`[${src.name}] "${sub.query}":`, e);
+	}
+	console.log(`[${src.name}] "${sub.query}": ${JSON.stringify(stats)}, max id ${after}`);
+}
+
+console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
+for (;;) {
+	ensureStates();
+	const due = dueChecks();
+	for (const c of due) await check(c);
+	if (due.length) recountTags();
+	await Bun.sleep(LOOP_MS);
+}

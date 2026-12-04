@@ -1,0 +1,46 @@
+import { fail } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '#lib/server/db/index.ts';
+import { ADAPTERS } from '#lib/server/sources/index.ts';
+
+const { source } = schema;
+
+export const load = () => ({
+	// API keys never go to the browser, only whether one is set.
+	sources: db.select().from(source).all().map(({ apiKey, ...s }) => ({ ...s, hasKey: !!apiKey })),
+	kinds: Object.keys(ADAPTERS)
+});
+
+function readForm(f: FormData) {
+	const kind = String(f.get('kind'));
+	const baseUrl = String(f.get('baseUrl') ?? '').trim();
+	if (!(kind in ADAPTERS)) return { error: 'Unknown kind' } as const;
+	if (!URL.canParse(baseUrl) || !/^https?:/.test(baseUrl)) return { error: 'Bad URL' } as const;
+	return {
+		values: {
+			kind: kind as keyof typeof ADAPTERS,
+			name: String(f.get('name') ?? '').trim() || kind,
+			baseUrl,
+			apiUser: String(f.get('apiUser') ?? '').trim() || null,
+			minIntervalMs: Math.max(200, Number(f.get('minIntervalMs')) || 1000),
+			enabled: f.get('enabled') === 'on'
+		}
+	} as const;
+}
+
+export const actions = {
+	save: async ({ request }) => {
+		const f = await request.formData();
+		const r = readForm(f);
+		if ('error' in r) return fail(400, { error: r.error });
+		const id = Number(f.get('id'));
+		const key = String(f.get('apiKey') ?? '').trim();
+		// Empty key field = keep the stored key. "clearKey" removes it.
+		const apiKey = f.get('clearKey') === 'on' ? { apiKey: null } : key ? { apiKey: key } : {};
+		if (id) db.update(source).set({ ...r.values, ...apiKey }).where(eq(source.id, id)).run();
+		else db.insert(source).values({ ...r.values, ...apiKey }).run();
+	},
+	remove: async ({ request }) => {
+		db.delete(source).where(eq(source.id, Number((await request.formData()).get('id')))).run();
+	}
+};

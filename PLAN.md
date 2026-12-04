@@ -1,7 +1,22 @@
 # booru-mirror — plan
 
 Background service. It mirrors images and videos from booru sites by tag subscriptions.
-Status: planning. No code yet.
+Status: step 1 done (see below).
+
+## Progress
+
+Step 1 (done): SvelteKit + Bun + SQLite/Drizzle, Danbooru adapter, worker (`id > max_seen`,
+rate limit, md5 check, exact dedupe by md5), ffmpeg thumbnails, search with AND/NOT/OR/rating,
+tag autocomplete with counts, safe-only for anonymous, password login, admin for sources
+and subscriptions, Docker.
+
+Next, in order:
+1. More sources: Gelbooru, rule34 (API key), e621, Moebooru.
+2. pHash + block check, variant sets.
+3. Pools → image sets, set pages.
+4. Notes (translations) overlay.
+5. Tag aliases + merge suggestions page.
+6. User accounts and roles.
 
 ## Goals
 
@@ -180,7 +195,7 @@ Web app for a home server. Server-side rendering (SSR), almost no JS.
   A loop that sleeps until the next check. Not inside the SvelteKit server process.
 - Hashing: ffmpeg turns any image or video frame into a small grayscale pixel grid,
   own dHash/pHash (~20 lines) on top. One path for jpg/png/gif/webp/avif/video.
-- Thumbnails: `Bun.Image` (JPEG/PNG/WebP on Linux). No sharp.
+- Thumbnails: also ffmpeg (one path for all formats). `Bun.Image` not used: no raw pixels, few formats on Linux.
 - Settings / subscriptions: own small SSR forms (no free admin like Django).
 - Deploy: Docker, one image, two containers (web + worker), shared volume for DB and media.
 
