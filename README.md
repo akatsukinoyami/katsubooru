@@ -35,9 +35,9 @@ Migrations run on start.
 
 ## Notes
 
-- `ORIGIN` must match the browser address exactly (`http://192.168.1.10:3000`,
-  `https://booru.home.lan`, …). Wrong or missing → "Cross-site POST form submissions are forbidden".
-  Behind a reverse proxy with https, set it to the https address.
+- `ORIGIN`: one address of the site with the right protocol (`http://katsu.local:3000`). The site also works
+  by any other address (IP, mDNS name): form posts are checked by host in `src/hooks.server.ts`.
+  Missing → the server assumes https, and login does not stick over plain http.
 
 - Danbooru without an account allows 2 tags per query. A subscription is one query.
 - Files are stored by SHA-256 under `data/media/`. The same file from two sites is stored once (md5 match).

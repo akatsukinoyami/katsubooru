@@ -12,7 +12,9 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// The same check runs in hooks.server.ts, by host only, so the site works by IP and by .local name.
+			csrf: { trustedOrigins: ['*'] }
 		})
 	]
 });
