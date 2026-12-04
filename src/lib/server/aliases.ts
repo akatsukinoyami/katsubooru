@@ -1,45 +1,41 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray, or, sql } from 'drizzle-orm';
+import { normTag } from '../query';
 import { db, schema } from './db';
-import { recountTags } from './ingest';
 
-const { tag, tagAlias } = schema;
+const { tagAlias } = schema;
 
-/**
- * Merge tag `fromId` into `intoId`: its posts move, it is deleted, and every site that used
- * its name gets an alias, so new posts and queries use `intoId`.
- */
-export function mergeTags(fromId: number, intoId: number) {
-	if (fromId === intoId) throw new Error('Cannot merge a tag into itself');
-	const from = db.select().from(tag).where(eq(tag.id, fromId)).get();
-	if (!from || !db.select({ id: tag.id }).from(tag).where(eq(tag.id, intoId)).get()) throw new Error('No such tag');
+const targetOf = (name: string) => db.select({ t: tagAlias.target }).from(tagAlias).where(eq(tagAlias.name, name)).get()?.t;
+
+/** `name` becomes another name of `target`. Tags and posts are not touched. */
+export function addAlias(rawName: string, rawTarget: string) {
+	const name = normTag(rawName);
+	const target = targetOf(normTag(rawTarget)) ?? normTag(rawTarget); // keep one level: point at the real target
+	if (!name || !target || name === target) throw new Error('Pick two different tags');
 	db.transaction((tx) => {
-		tx.run(sql`INSERT OR IGNORE INTO tag_alias (source_id, name, tag_id)
-			SELECT DISTINCT p.source_id, ${from.name}, ${intoId} FROM post_tag pt JOIN post p ON p.id = pt.post_id WHERE pt.tag_id = ${fromId}`);
-		tx.update(tagAlias).set({ tagId: intoId }).where(eq(tagAlias.tagId, fromId)).run();
-		tx.run(sql`INSERT OR IGNORE INTO post_tag (post_id, tag_id) SELECT post_id, ${intoId} FROM post_tag WHERE tag_id = ${fromId}`);
-		tx.delete(tag).where(eq(tag.id, fromId)).run(); // post_tag rows go by cascade
+		tx.update(tagAlias).set({ target }).where(eq(tagAlias.target, name)).run(); // name's own aliases follow it
+		tx.insert(tagAlias).values({ name, target }).onConflictDoUpdate({ target: tagAlias.name, set: { target } }).run();
 	});
-	recountTags();
 }
 
-/** Site name → our tag id, for names that have an alias. This site's alias wins over another site's. */
-export function aliasIds(sourceId: number, names: string[]) {
-	const rows = db.select().from(tagAlias).where(inArray(tagAlias.name, names)).all();
-	const ids = new Map<string, number>();
-	for (const r of rows.sort((a, b) => Number(a.sourceId === sourceId) - Number(b.sourceId === sourceId))) ids.set(r.name, r.tagId);
-	return ids;
+/** The names plus every name in their alias groups. */
+export function withAliases(names: string[]) {
+	if (!names.length) return names;
+	const rows = db.select().from(tagAlias).where(or(inArray(tagAlias.name, names), inArray(tagAlias.target, names))).all();
+	const targets = [...new Set([...names, ...rows.map((r) => r.target)])];
+	const more = db.select({ name: tagAlias.name }).from(tagAlias).where(inArray(tagAlias.target, targets)).all();
+	return [...new Set([...targets, ...more.map((r) => r.name)])];
 }
 
-/** Write our tag names in a query the way this site calls them. */
+/** Write our tag names in a query the way this site calls them: the group name it has most posts with. */
 export function siteTags(sourceId: number, query: string) {
-	return query.replace(/(^|[\s{~-])([^\s{}~:-][^\s{}~:]*)(?=$|[\s}])/g, (m, pre: string, name: string) => {
-		// shortcut: if the site uses both names, only the alias name is asked. Fine while merges are rare.
-		const row = db
-			.select({ name: tagAlias.name })
-			.from(tagAlias)
-			.innerJoin(tag, eq(tag.id, tagAlias.tagId))
-			.where(and(eq(tagAlias.sourceId, sourceId), eq(tag.name, name.toLowerCase())))
-			.get();
-		return row ? pre + row.name : m;
+	return query.replace(/(^|[\s{~-])([^\s{}~:-][^\s{}~:]*)(?=$|[\s}])/g, (m, pre: string, word: string) => {
+		const group = withAliases([word.toLowerCase()]);
+		if (group.length < 2) return m;
+		// shortcut: a site that uses several names of the group is asked for the top one only.
+		const best = db.all<{ name: string }>(sql`
+			SELECT t.name FROM tag t JOIN post_tag pt ON pt.tag_id = t.id JOIN post p ON p.id = pt.post_id
+			WHERE p.source_id = ${sourceId} AND t.name IN (${sql.join(group.map((n) => sql`${n}`), sql`, `)})
+			GROUP BY t.name ORDER BY count(*) DESC LIMIT 1`)[0];
+		return best ? pre + best.name : m;
 	});
 }

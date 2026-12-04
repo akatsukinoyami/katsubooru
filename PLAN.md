@@ -22,7 +22,7 @@ Next, in order:
    Left: manual sets, a split button for wrongly merged sets.
 4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
    Gelbooru / rule34 / e621 / Moebooru notes done too. Left: refresh notes added on the site later.
-5. Tag aliases + merge suggestions page (done: manual merge, aliases both ways on `/admin/tags`; left: suggestions, Danbooru alias import).
+5. Tag aliases + merge suggestions page (done: manual aliases on `/admin/tags`; left: suggestions, Danbooru alias import).
 6. User accounts and roles.
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
    (like booru blacklists). Anonymous: a cookie per browser, set on `/settings` (done: search, sets, variants).
@@ -179,20 +179,22 @@ backfilled by the worker, 100 per source per minute (`post.meta_at` null = not r
 
 ## Same tag, other names
 
-Sites can name one thing in different ways. We keep our own tag list and map site tags to it.
+Sites can name one thing in different ways. Tags stay as the sites give them; an alias joins names in search.
 
 - Default: same name (lowercase, spaces → `_`) = same tag. Works for most tags.
 - Danbooru alias list (`/tag_aliases.json`) → import as aliases.
-- Manual: the user merges tag A into tag B in the UI. All aliases and media move to B.
-- Merge suggestions (admin page `/admin/tag-merges`):
+- Manual (`/admin/tags`): "A is another name of B". Nothing is moved or deleted.
+  Search and blacklist find any name of the group. A subscription asks each site for the group name
+  that site has most posts with.
+- Alias suggestions (on `/admin/tags`):
   Example: Gelbooru `cat_ears`, Danbooru `neko_ears` on the same pictures.
   - Source: only media with posts from 2+ sites.
   - Pair = tag A only on site X's post, tag B only on site Y's post, same media.
   - Score = shared media / min(media of A, media of B). Suggest when shared >= 5 and score >= 0.8
     (start values, tune on real data).
   - The worker recomputes after each run (one SQL query).
-  - Page shows A, B, counts, a few sample pictures, buttons Merge / Reject.
-  - Reject is stored, the pair does not come back. Never merged without the user.
+  - Page shows A, B, counts, a few sample pictures, buttons Make alias / Reject.
+  - Reject is stored, the pair does not come back. Never made without the user.
 
 ## Data (SQLite)
 
@@ -201,8 +203,8 @@ Sites can name one thing in different ways. We keep our own tag list and map sit
 - `sub_state` — subscription × source → max_seen_id, last_check
 - `media` — rating (strictest of its posts), file path, sha256, phash, width, height, format, size
 - `post` — source + source post id → media_id, rating, author, score, url
-- `tag_alias` — source + name on that site → our tag. Search uses only our tags.
-- `tag_merge_suggestion` — tag a, tag b, shared, score, status (new / merged / rejected)
+- `tag_alias` — name → target name (one level: a target is never an alias)
+- `tag_merge_suggestion` — tag a, tag b, shared, score, status (new / done / rejected)
 - `tag` — our own tag: name, type (artist, character, ...), `media_count`, `safe_count` (kept up to date by the worker)
 - `media_tag` — tags per media (union of tags from all its posts)
 - `image_set` — our set (comic): title, fetch-missing flag
