@@ -1,0 +1,178 @@
+# booru-mirror — plan
+
+Background service. It mirrors images and videos from booru sites by tag subscriptions.
+Status: planning. No code yet.
+
+## Goals
+
+1. Sources: every site the user turns on in settings. Optional API keys. Per-site rate limits.
+2. Tag subscriptions: a list of tags (or tag queries) to follow.
+3. Database with tags.
+4. Runs in the background, checks about once a day, downloads only new posts.
+5. Same picture on several sites = one file (the best one), linked to all source IDs.
+6. Image sets (comics, manga) in the right page order, also for sites that have no sets.
+7. Translations (if the source has them).
+8. Search by tags with autocomplete and post counts, like on booru sites.
+
+## Parts
+
+One SvelteKit app + one worker process. Same code base, same DB.
+
+| Part | Where | What |
+|---|---|---|
+| Portal | `/`, `/media/…`, `/sets/…` | search, view media, sets, translations |
+| Admin | `/admin/…` | sources + API keys, subscriptions, tag merges, worker status |
+| Worker | `bun src/worker.ts` | checks, downloads, hashes, merge suggestions |
+
+- Admin is only a route group. Access check in `hooks.server.ts` for `/admin/*`.
+- Admin never calls sites. It writes settings to the DB; the worker reads them on the next loop.
+- "Check now" button = sets a flag in the DB, the worker sees it.
+
+## Access
+
+- Anonymous: portal shows only `general` (safe) media. Admin is closed.
+- Logged in (one password from env `ADMIN_PASSWORD`): everything, admin open.
+- The filter is on the server, in every query. Not only hidden in the UI.
+- Files and thumbnails are served by a route that checks the rating, not as a static folder.
+  Otherwise anyone who knows a file hash can open any file.
+- Autocomplete for anonymous uses `tag.safe_count` and hides tags with 0.
+  Otherwise counts show that explicit tags exist.
+- Rating map: Danbooru g/s/q/e, Gelbooru/rule34 general/sensitive/questionable/explicit,
+  e621/Moebooru s/q/e (their `s` = safe). Only `general` (and e621/Moebooru `s`) is safe.
+- Media on several sites with different ratings → take the strictest.
+
+## Repo (public on GitHub)
+
+- No secrets in git. API keys live in the DB, the DB and media live in `data/` (gitignored).
+- `ADMIN_PASSWORD` and other settings in `.env` (gitignored), example in `.env.example`.
+
+## Sources (first round)
+
+| Site | API | Key | Count | Sets (pools) | Translations (notes) | Hash |
+|---|---|---|---|---|---|---|
+| Danbooru | JSON | optional | `/counts/posts.json` | yes | yes | md5 |
+| Gelbooru | dapi XML/JSON | required now | `count` attr | no in API | no | md5 |
+| rule34.xxx | dapi (Gelbooru-like) | required now | `count` attr | no | no | md5 |
+| e621 | JSON | optional | — | yes | yes | md5 |
+| yande.re / Konachan | Moebooru JSON | no | — | yes | yes | md5 |
+
+Each source = one small adapter: `search(tags, after_id)`, `pools(post)`, `notes(post)`.
+
+## Checking for new posts
+
+Idea from the user: ask `count`, if it grew, fetch the difference.
+
+Problem: count also drops when posts are deleted. 3 new + 3 deleted = same count, new posts missed.
+
+Better: keep `max_seen_id` per (subscription, source). Ask `tags id:>max_seen_id`.
+Danbooru, Gelbooru, rule34 and e621 all support `id:>N`. One request when nothing is new.
+
+## Same picture on several sites
+
+Two levels:
+1. Exact: md5 of the file (sites give it in the API, no download needed).
+2. Near: perceptual hash (pHash/dHash, lib `imagehash`). Same picture in other size or format = small hash distance.
+   Video: hash a few frames (ffmpeg).
+
+Risk: pHash sees only the coarse picture. Small edits (other accessory, censor bars, text
+removed) give the same or almost the same hash. These are variants, not duplicates.
+
+So pHash only finds candidates. Merge rule:
+1. Same md5 → merge.
+2. pHash close → candidate. Then compare both files at the same size (e.g. 512 px) in small
+   blocks (e.g. 16×16 grid). Merge only if every block is close.
+   One block with a big difference = variant.
+3. Same aspect ratio required. Source hints help: same pixiv/twitter URL → likely same;
+   site says parent/child → variant.
+4. Variant → keep both files, do not merge. Put them in one image set of kind `variants`.
+
+Mistake cost: a wrong merge loses a file, a missed merge only wastes disk. When in doubt, do not merge.
+
+When two posts match: keep the best file (bigger resolution, then lossless format, then bigger file).
+Both source posts link to the same `media` row.
+
+## Image sets
+
+- Import pools from Danbooru / e621 / Moebooru with page order.
+- Posts from Gelbooru / rule34 join a set when their hash matches a page in a known pool.
+- Manual sets: the user can make a set and set the order.
+- Variant sets: made automatically by the duplicate check (see above). Order = post date.
+  A variant can also be a page of a comic: one media can be in many sets.
+
+## Translations
+
+Danbooru, e621 and Moebooru have notes: text boxes with position on the image.
+Save them in the DB. Show them as an overlay later. Do not burn them into the file.
+
+## Search
+
+- Query syntax like booru: `tag1 tag2 -tag3 {tag4 ~ tag5} rating:s`.
+  Space = AND, `-` = NOT, `{a ~ b ~ c}` = OR group (Gelbooru style). Many OR groups are allowed.
+  SQL: each plain tag or OR group = one `EXISTS (... tag_id IN (...))`.
+- Autocomplete: `GET /api/tags?q=pref` → top 10 by `media_count`, prefix match on name
+  (index on `name`). Counts are from our mirror, not from the sites.
+- `media_count` is stored, not counted per request.
+- The only client JS: a small Svelte input that calls this endpoint. Search itself is a normal
+  GET form, so it works without JS.
+- Later, if needed: search inside the name, not only prefix.
+
+## Same tag, other names
+
+Sites can name one thing in different ways. We keep our own tag list and map site tags to it.
+
+- Default: same name (lowercase, spaces → `_`) = same tag. Works for most tags.
+- Danbooru alias list (`/tag_aliases.json`) → import as aliases.
+- Manual: the user merges tag A into tag B in the UI. All aliases and media move to B.
+- Merge suggestions (admin page `/admin/tag-merges`):
+  Example: Gelbooru `cat_ears`, Danbooru `neko_ears` on the same pictures.
+  - Source: only media with posts from 2+ sites.
+  - Pair = tag A only on site X's post, tag B only on site Y's post, same media.
+  - Score = shared media / min(media of A, media of B). Suggest when shared >= 5 and score >= 0.8
+    (start values, tune on real data).
+  - The worker recomputes after each run (one SQL query).
+  - Page shows A, B, counts, a few sample pictures, buttons Merge / Reject.
+  - Reject is stored, the pair does not come back. Never merged without the user.
+
+## Data (SQLite)
+
+- `source` — site, enabled, api key, rate limit
+- `subscription` — tag query
+- `sub_state` — subscription × source → max_seen_id, last_check
+- `media` — rating (strictest of its posts), file path, sha256, phash, width, height, format, size
+- `post` — source + source post id → media_id, rating, author, score, url
+- `tag_alias` — source + name on that site → our tag. Search uses only our tags.
+- `tag_merge_suggestion` — tag a, tag b, shared, score, status (new / merged / rejected)
+- `tag` — our own tag: name, type (artist, character, ...), `media_count`, `safe_count` (kept up to date by the worker)
+- `media_tag` — tags per media (union of tags from all its posts)
+- `image_set` — kind (`pool` = ordered pages, `variants` = same picture, small changes), title
+- `image_set_item` — set, media, position
+- `note` — media, x, y, w, h, text, language
+
+Files on disk: by hash, e.g. `media/ab/cd/abcd….png`.
+
+## Stack (proposal)
+
+Web app for a home server. Server-side rendering (SSR), almost no JS.
+
+- Runtime: Bun (>= 1.3.14 for `Bun.Image`).
+- TypeScript, SvelteKit (adapter-node, run with Bun). SSR pages, forms via form actions (work without JS).
+- SQLite via built-in `bun:sqlite` in WAL mode + Drizzle ORM (typed schema, migrations).
+  Web reads while the worker writes. Files stay on disk, not in the DB.
+- Worker: separate process (`bun src/worker.ts`), same `$lib` code for DB and adapters.
+  A loop that sleeps until the next check. Not inside the SvelteKit server process.
+- Hashing: ffmpeg turns any image or video frame into a small grayscale pixel grid,
+  own dHash/pHash (~20 lines) on top. One path for jpg/png/gif/webp/avif/video.
+- Thumbnails: `Bun.Image` (JPEG/PNG/WebP on Linux). No sharp.
+- Settings / subscriptions: own small SSR forms (no free admin like Django).
+- Deploy: Docker, one image, two containers (web + worker), shared volume for DB and media.
+
+Rejected: Django (user's choice), Sails.js (old, weak ORM, low activity), Go (user does not know it).
+
+Why SQLite is enough: one writer (the worker), few readers (home users).
+1M posts / 10M tag rows is fine with indexes. Near-hash search = load all pHashes (8 bytes each)
+in memory and compare; 1M items takes milliseconds.
+Move to Postgres only if many users write at the same time.
+
+## Open questions
+
+- (none yet)
