@@ -3,7 +3,7 @@
 import {
 	mdiMagnify, mdiCogOutline, mdiLogin, mdiLogout, mdiPlus, mdiTrashCanOutline, mdiReload,
 	mdiPause, mdiPlay, mdiContentSave, mdiArrowLeft, mdiChevronLeft, mdiChevronRight,
-	mdiDownload, mdiOpenInNew, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle
+	mdiDownload, mdiOpenInNew, mdiPencil, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle
 } from '@mdi/js';
 
 export const ICONS = {
@@ -20,6 +20,7 @@ export const ICONS = {
 	back: mdiArrowLeft,
 	prev: mdiChevronLeft,
 	next: mdiChevronRight,
+	edit: mdiPencil,
 	download: mdiDownload,
 	external: mdiOpenInNew,
 	source: mdiDatabaseOutline,

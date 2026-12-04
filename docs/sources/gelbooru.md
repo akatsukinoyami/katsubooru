@@ -43,7 +43,8 @@ rule34: "API limits may be changed at any time." The adapter waits 1 s between r
 `/index.php?page=dapi&s=tag&q=index&json=1&names=a b c` (Gelbooru). Types: 0 general, 1 artist,
 3 copyright, 4 character, 5 meta (6 = deprecated, stored as general).
 
-## Not checked yet
+## Checked live (2026-12-04)
 
-The answer shape, `id:>N` and `sort:id:asc` are from memory of the live API. Check them with a
-real key before trusting it.
+Both sites with a key: `id:>N sort:id:asc` works, answer shapes as above, tag types come through
+(gelbooru via the tag endpoint, rule34 via `tag_info`). rule34 has no `general` rating, so
+`rating:general` finds nothing there.
