@@ -1,4 +1,6 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { eq, inArray, or, sql } from 'drizzle-orm';
+import { ALIAS_PAIRS_PATH } from './config';
 import { normTag } from '../query';
 import { db, schema } from './db';
 
@@ -46,17 +48,19 @@ export type Suggestion = { a: string; b: string; aCount: number; bCount: number;
 const MIN_SHARED = 5;
 const MIN_SCORE = 0.8;
 
+type Pair = { a: string; b: string; shared: number; na: number; nb: number; ms: string };
+
 /**
  * Pairs of tags that look like two names of one thing: on the same pictures, tag A only on site X's post,
  * tag B only on site Y's post. Score = shared / the smaller count, both counted on pictures from X and Y.
  * Same tag type only, no meta (meta tags are site bookkeeping: `translated` vs `translation_request`).
+ * The worker finds the candidate pairs and saves them for the admin page.
  */
-export function aliasSuggestions(): Suggestion[] {
-	// shortcut: computed on each page load, blocks the site while it runs (Mac: 2.4 s per 10k multi-site pictures,
-	// NAS ~10x slower). Store it from the worker if it gets slow.
+export function saveAliasPairs() {
+	// Slow on big data (Mac: 2.4 s per 10k multi-site pictures, NAS ~10x slower), so the worker runs it, not the page.
 	// ms = which sites have each picture. xo = tag t is on site s, but not on site s2 that has the same picture.
 	// CROSS JOIN fixes the join order: else SQLite walks every post of a popular tag (the old query hung the NAS).
-	const rows = db.all<{ a: string; b: string; shared: number; na: number; nb: number; ms: string }>(sql`
+	const rows = db.all<Pair>(sql`
 		WITH ms AS MATERIALIZED (
 			SELECT DISTINCT media_id AS m, source_id AS s FROM post
 			WHERE media_id IN (SELECT media_id FROM post GROUP BY media_id HAVING count(DISTINCT source_id) > 1)
@@ -86,6 +90,12 @@ export function aliasSuggestions(): Suggestion[] {
 			(SELECT c FROM cnt WHERE t = tb AND s = sb AND s2 = sa) AS nb
 		FROM pair JOIN tag ta_ ON ta_.id = ta JOIN tag tb_ ON tb_.id = tb
 		WHERE ta_.type = tb_.type AND ta_.type <> 'meta'`);
+	writeFileSync(ALIAS_PAIRS_PATH, JSON.stringify(rows));
+}
+
+/** Admin page: saved pairs, filtered by today's aliases and rejections. Empty until the worker's first run. */
+export function aliasSuggestions(): Suggestion[] {
+	const rows: Pair[] = existsSync(ALIAS_PAIRS_PATH) ? JSON.parse(readFileSync(ALIAS_PAIRS_PATH, 'utf8')) : [];
 	const rejected = new Set(db.select().from(schema.tagAliasReject).all().map((r) => `${r.a} ${r.b}`));
 	const best = new Map<string, Suggestion & { score: number }>();
 	for (const r of rows) {

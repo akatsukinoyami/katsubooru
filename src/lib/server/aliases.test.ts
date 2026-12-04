@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { db, schema } from './db';
-import { addAlias, aliasSuggestions, rejectSuggestion, siteTags, withAliases } from './aliases';
+import { addAlias, aliasSuggestions, rejectSuggestion, saveAliasPairs, siteTags, withAliases } from './aliases';
 
 const { source, tag, media, post, postTag } = schema;
 
@@ -45,6 +45,7 @@ test('suggestions: different names for the same pictures on two sites', () => {
 			{ postId: px.id, tagId: ma.id }, { postId: py.id, tagId: mb.id } // meta: skipped
 		]).run();
 	}
+	saveAliasPairs();
 	const zz = () => aliasSuggestions().filter((s) => s.a.startsWith('zz_'));
 	expect(zz().map((s) => [s.a, s.b, s.shared])).toEqual([['zz_animal', 'zz_kemo', 5]]);
 	rejectSuggestion('zz_kemo', 'zz_animal');

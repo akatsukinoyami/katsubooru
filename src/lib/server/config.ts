@@ -4,6 +4,8 @@ export const DATA_DIR = resolve(process.env.DATA_DIR ?? 'data');
 export const DB_PATH = join(DATA_DIR, 'db.sqlite');
 export const MEDIA_DIR = join(DATA_DIR, 'media');
 export const THUMB_DIR = join(DATA_DIR, 'thumbs');
+// Alias suggestion candidates: the worker writes them, /admin/tags reads them.
+export const ALIAS_PAIRS_PATH = join(DATA_DIR, 'alias-pairs.json');
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? '';
 export const CHECK_INTERVAL_HOURS = Number(process.env.CHECK_INTERVAL_HOURS ?? 24);
 export const USER_AGENT = 'KatsuBooru/0.1';

@@ -1,7 +1,8 @@
 // Background worker: checks every subscription on every enabled source, downloads new posts.
 // Run: bun src/worker.ts
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
-import { CHECK_INTERVAL_HOURS } from './lib/server/config';
+import { existsSync } from 'node:fs';
+import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
 import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
@@ -9,7 +10,7 @@ import { fetchMissingPages, hashMedia, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
 import { HttpError } from './lib/server/sources/http';
 import { ratingFilter, siteRatings } from './lib/rating';
-import { siteTags } from './lib/server/aliases';
+import { saveAliasPairs, siteTags } from './lib/server/aliases';
 
 const { source, subscription, subState } = schema;
 const LOOP_MS = 60_000;
@@ -76,6 +77,7 @@ for (;;) {
 	const since = lastPostId();
 	for (const c of due) await check(c);
 	if (due.length) recountTags(mediaSince(since));
+	if (due.length || !existsSync(ALIAS_PAIRS_PATH)) saveAliasPairs();
 	await repairQueued();
 	await backfillMeta();
 	await hashMedia();
