@@ -27,7 +27,7 @@ export type SiteMeta = {
 
 export type SourceRow = {
 	id: number;
-	kind: 'danbooru' | 'gelbooru' | 'e621';
+	kind: 'danbooru' | 'gelbooru' | 'e621' | 'moebooru';
 	baseUrl: string;
 	apiUser: string | null;
 	apiKey: string | null;

@@ -1,7 +1,7 @@
 # KatsuBooru — plan
 
 Background service. It mirrors images and videos from booru sites by tag subscriptions.
-Status: step 1 done (see below).
+Status: see Progress below.
 
 ## Progress
 
@@ -14,19 +14,18 @@ Maintenance (`/admin/maintenance`): delete records whose file is missing, delete
 post, queue missing files for the worker to download again (`media.needs_repair`).
 
 Next, in order:
-1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, done), e621 (done), Moebooru.
+1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, done), e621, Moebooru (all done).
 2. pHash + variants. Done: pHash per media (worker), "Variants" and "Related" on the media page.
    Left: block check, merge of near-same files (now never merged, only shown as variants).
-3. Pools → image sets. Done for Danbooru and e621 (series only): `/sets`, set page, page bar on media,
+3. Pools → image sets. Done for Danbooru, e621 (series only) and Moebooru (all pools): `/sets`, set page, page bar on media,
    missing pages + "Fetch missing pages", pools from several sites merged into one set.
-   Left: Moebooru pools (with its adapter), manual sets.
+   Left: manual sets, a split button for wrongly merged sets.
 4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
-   Gelbooru / rule34 / e621 notes done too. Left: Moebooru notes (with its adapter),
-   refresh notes added on the site later.
+   Gelbooru / rule34 / e621 / Moebooru notes done too. Left: refresh notes added on the site later.
 5. Tag aliases + merge suggestions page.
 6. User accounts and roles.
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
-   (like booru blacklists). Anonymous: a cookie per browser, set on `/settings` (done, search only).
+   (like booru blacklists). Anonymous: a cookie per browser, set on `/settings` (done: search, sets, variants).
    Logged in: the list lives in the user row, not in the cookie (comes with accounts, step 6).
 8. i18n: UI text in several languages (at least English and Russian).
 
