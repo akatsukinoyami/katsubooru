@@ -6,7 +6,7 @@ import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
 import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
-import { fetchMissingPages, hashMedia, syncPools } from './lib/server/sets';
+import { fetchMissingPages, hashMedia, markVariants, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
 import { HttpError } from './lib/server/sources/http';
 import { ratingFilter, siteRatings } from './lib/rating';
@@ -82,6 +82,7 @@ for (;;) {
 	await backfillMeta();
 	await hashMedia();
 	await syncPools();
+	markVariants();
 	await fetchMissingPages();
 	await Bun.sleep(LOOP_MS);
 }

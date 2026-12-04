@@ -243,6 +243,66 @@ export function setsOfMedia(mediaId: number) {
 		WHERE sp.md5 IN (SELECT md5 FROM post WHERE media_id = ${mediaId})`);
 }
 
+type Hashed = { id: number; phash: string; width: number; height: number; variantOf: number | null };
+const hashed = () => db.all<Hashed>(sql`SELECT id, phash, width, height, variant_of AS variantOf FROM media WHERE phash != ''`);
+
+/** Media with a parent/child link to this one on a site. */
+const linkedIds = (id: number) => new Set(db.all<{ id: number }>(sql`
+	SELECT DISTINCT p.media_id AS id FROM post mine JOIN post p ON p.source_id = mine.source_id AND (
+		p.parent_id = mine.source_post_id OR p.source_post_id = mine.parent_id OR p.parent_id = mine.parent_id)
+	WHERE mine.media_id = ${id} AND p.media_id != ${id}`).map((r) => r.id));
+
+/** The first set (comic) this media is a page of, or null. */
+const setOf = (id: number) => db.all<{ id: number | null }>(sql`
+	SELECT min(ss.set_id) AS id FROM post p JOIN set_page sp ON sp.md5 = p.md5 JOIN set_source ss ON ss.id = sp.set_source_id
+	WHERE p.media_id = ${id}`)[0].id;
+
+/** Ids in `all` that are variants of `m` (rule in PLAN.md "Image sets"). */
+function nearIds(m: Omit<Hashed, 'variantOf'>, all: Hashed[], linked: Set<number>) {
+	const aspect = m.width / m.height;
+	return all.filter((o) => {
+		if (o.id === m.id) return false;
+		const d = hamming(m.phash, o.phash);
+		return linked.has(o.id) ? d <= NEAR_LINKED : d <= NEAR && Math.abs(o.width / o.height / aspect - 1) <= ASPECT;
+	}).map((o) => o.id);
+}
+
+/**
+ * Worker step: put up to 200 media in groups, oldest first, so search shows one picture per group.
+ * Comic: all its pages go in the group of its first page we have. Else variants: the group of its first media.
+ * Waits for the site pools, so a comic page is never taken for a variant (CG pages share one background).
+ */
+export function markVariants() {
+	const poolSites = db.select().from(source).where(eq(source.enabled, true)).all().filter((s) => ADAPTERS[s.kind].pools).map((s) => sql`${s.id}`);
+	const todo = db.all<Omit<Hashed, 'variantOf'>>(sql`
+		SELECT id, phash, width, height FROM media m WHERE variant_of IS NULL AND phash IS NOT NULL
+		AND NOT EXISTS (SELECT 1 FROM post WHERE media_id = m.id AND pools_at IS NULL AND source_id IN (${sql.join([sql`-1`, ...poolSites], sql`, `)}))
+		ORDER BY id LIMIT 200`);
+	if (!todo.length) return;
+	// shortcut: 200 × all hashes per loop, like the merge step. Keep hashes in memory when media passes ~100k.
+	const all = hashed();
+	const group = new Map(all.map((o) => [o.id, o.variantOf]));
+	const doneSets = new Set<number>();
+	for (const m of todo) {
+		const set = setOf(m.id);
+		if (set && doneSets.has(set)) continue;
+		if (set) {
+			doneSets.add(set);
+			// Whole set again: a new page can come before the old first page.
+			const pages = [...new Set(pagesOf(set, sql`1`).flatMap((p) => (p.mediaId ? [p.mediaId] : [])))];
+			db.update(media).set({ variantOf: pages[0] }).where(inArray(media.id, pages)).run();
+			for (const id of pages) group.set(id, pages[0]);
+			continue;
+		}
+		let first = m.id;
+		const near = m.phash ? nearIds(m, all, linkedIds(m.id)).filter((id) => group.get(id) != null) : [];
+		for (const id of near) first = Math.min(first, group.get(id)!);
+		db.update(media).set({ variantOf: first }).where(eq(media.id, m.id)).run();
+		group.set(m.id, first);
+	}
+	console.log(`variants: ${todo.length} media checked`);
+}
+
 const NEAR = 8; // max pHash distance for the same picture without a site link
 const NEAR_LINKED = 12; // with a parent/child link on a site
 const ASPECT = 0.03; // max aspect ratio difference without a site link
@@ -252,21 +312,9 @@ const ASPECT = 0.03; // max aspect ratio difference without a site link
  * Both ordered by post date. Only media this viewer may see.
  */
 export function variantsOf(m: { id: number; phash: string | null; width: number; height: number }, unsafe: boolean, blacklist: string[]) {
-	const linked = new Set(db.all<{ id: number }>(sql`
-		SELECT DISTINCT p.media_id AS id FROM post mine JOIN post p ON p.source_id = mine.source_id AND (
-			p.parent_id = mine.source_post_id OR p.source_post_id = mine.parent_id OR p.parent_id = mine.parent_id)
-		WHERE mine.media_id = ${m.id} AND p.media_id != ${m.id}`).map((r) => r.id));
-	const variants = new Set<number>();
-	if (m.phash) {
-		// shortcut: all hashes from the DB per view. Fine up to ~100k media; keep them in memory when it gets slow.
-		const all = db.all<{ id: number; phash: string; width: number; height: number }>(sql`
-			SELECT id, phash, width, height FROM media WHERE phash != '' AND id != ${m.id}`);
-		const aspect = m.width / m.height;
-		for (const o of all) {
-			const d = hamming(m.phash, o.phash);
-			if (linked.has(o.id) ? d <= NEAR_LINKED : d <= NEAR && Math.abs(o.width / o.height / aspect - 1) <= ASPECT) variants.add(o.id);
-		}
-	}
+	const linked = linkedIds(m.id);
+	// shortcut: all hashes from the DB per view. Fine up to ~100k media; keep them in memory when it gets slow.
+	const variants = new Set(m.phash ? nearIds({ ...m, phash: m.phash }, hashed(), linked) : []);
 	const related = [...linked].filter((id) => !variants.has(id));
 	const show = (ids: number[]) => ids.length ? db.all<{ id: number }>(sql`
 		SELECT m.id FROM media m WHERE m.id IN (${sql.join(ids.map((x) => sql`${x}`), sql`, `)}) AND ${visibleSql(unsafe, blacklist)}

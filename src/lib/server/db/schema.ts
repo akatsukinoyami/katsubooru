@@ -59,6 +59,8 @@ export const media = sqliteTable(
 		needsRepair: integer('needs_repair', { mode: 'boolean' }).notNull().default(false),
 		// Perceptual hash, 16 hex chars. null = not computed yet (worker does it).
 		phash: text('phash'),
+		// Variant group: the id of the group's first media (its own id = shown in search). null = not checked yet (worker).
+		variantOf: integer('variant_of'),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 	},
 	(t) => [index('media_md5').on(t.md5), index('media_rating').on(t.rating)]
