@@ -1,0 +1,58 @@
+import { eq, inArray, sql } from 'drizzle-orm';
+import { existsSync, rmSync } from 'node:fs';
+import { db, schema } from './db/index.ts';
+import { fetchAndStore, mediaPath, recountTags, thumbPath } from './ingest.ts';
+import { ADAPTERS } from './sources/index.ts';
+
+const { media } = schema;
+
+/** Media whose file is gone from disk, and media no post points to (e.g. after a source was removed). */
+export function scan() {
+	// shortcut: one existsSync per media row. Fine up to ~100k files; add a "last seen on disk" pass if it gets slow.
+	const rows = db.all<{ id: number; sha256: string; ext: string; posts: number }>(sql`
+		SELECT m.id, m.sha256, m.ext, (SELECT count(*) FROM post p WHERE p.media_id = m.id) AS posts FROM media m`);
+	const missing = rows.filter((r) => !existsSync(mediaPath(r.sha256, r.ext)));
+	return {
+		missing: missing.map((r) => r.id),
+		repairable: missing.filter((r) => r.posts > 0).map((r) => r.id),
+		orphans: rows.filter((r) => r.posts === 0).map((r) => r.id),
+		queued: db.all<{ n: number }>(sql`SELECT count(*) AS n FROM media WHERE needs_repair = 1`)[0].n
+	};
+}
+
+/** Delete media rows (posts and post tags go by cascade), their files and thumbnails. */
+export function deleteMedia(ids: number[]) {
+	if (!ids.length) return 0;
+	const rows = db.select({ sha256: media.sha256, ext: media.ext }).from(media).where(inArray(media.id, ids)).all();
+	db.delete(media).where(inArray(media.id, ids)).run();
+	for (const r of rows) {
+		rmSync(mediaPath(r.sha256, r.ext), { force: true });
+		rmSync(thumbPath(r.sha256), { force: true });
+	}
+	recountTags();
+	return rows.length;
+}
+
+/** Worker step: download files again for media flagged by admin. Uses the first post on an enabled source. */
+export async function repairQueued() {
+	const todo = db.all<{ id: number; sha256: string; sourceId: number; sourcePostId: number }>(sql`
+		SELECT m.id, m.sha256, p.source_id AS sourceId, p.source_post_id AS sourcePostId
+		FROM media m JOIN post p ON p.media_id = m.id JOIN source s ON s.id = p.source_id AND s.enabled = 1
+		WHERE m.needs_repair = 1 GROUP BY m.id`);
+	for (const t of todo) {
+		try {
+			const src = db.select().from(schema.source).where(eq(schema.source.id, t.sourceId)).get()!;
+			const { posts } = await ADAPTERS[src.kind].fetchAfter(src, `id:${t.sourcePostId}`, t.sourcePostId - 1);
+			const p = posts.find((x) => x.id === t.sourcePostId);
+			if (!p) throw new Error(`post ${t.sourcePostId} is gone from ${src.name}`);
+			const { sha256 } = await fetchAndStore(src, p);
+			if (sha256 !== t.sha256) throw new Error(`site file changed (sha256 ${sha256})`);
+			console.log(`repair: media ${t.id} ok`);
+		} catch (e) {
+			console.error(`repair: media ${t.id}:`, e);
+		}
+		// Cleared on error too, so a dead post does not retry forever. Admin can queue again.
+		db.update(media).set({ needsRepair: false }).where(eq(media.id, t.id)).run();
+	}
+	return todo.length;
+}

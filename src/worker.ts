@@ -4,6 +4,7 @@ import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
 import { ingest, recountTags } from './lib/server/ingest';
+import { repairQueued } from './lib/server/maintenance';
 import { ADAPTERS } from './lib/server/sources';
 
 const { source, subscription, subState } = schema;
@@ -62,5 +63,6 @@ for (;;) {
 	const due = dueChecks();
 	for (const c of due) await check(c);
 	if (due.length) recountTags();
+	await repairQueued();
 	await Bun.sleep(LOOP_MS);
 }

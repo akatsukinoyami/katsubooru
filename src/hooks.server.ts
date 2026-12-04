@@ -6,6 +6,7 @@ import { can, type Perm } from '#lib/server/perms.ts';
 // Every admin route and its form actions are guarded here, by path prefix.
 const ADMIN_ROUTES: [string, Perm][] = [
 	['/admin/sources', 'admin.sources'],
+	['/admin/maintenance', 'admin.sources'],
 	['/admin', 'admin.subscriptions']
 ];
 

@@ -15,6 +15,13 @@
       "when": 1796384635472,
       "tag": "0001_drop_min_interval",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796385752632,
+      "tag": "0002_media_needs_repair",
+      "breakpoints": true
     }
   ]
 }

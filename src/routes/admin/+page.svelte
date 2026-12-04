@@ -6,7 +6,7 @@
 </script>
 
 <h1>Admin</h1>
-<p><a href="/admin/sources">Sources and API keys</a></p>
+<p><a href="/admin/sources">Sources and API keys</a> · <a href="/admin/maintenance">Maintenance</a></p>
 <p>{data.totals?.media} media · {data.totals?.posts} posts · {data.totals?.tags} tags</p>
 
 <h2>Subscriptions</h2>

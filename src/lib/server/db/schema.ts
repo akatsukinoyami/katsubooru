@@ -51,6 +51,8 @@ export const media = sqliteTable(
 		height: integer('height').notNull(),
 		size: integer('size').notNull(),
 		rating: text('rating').$type<Rating>().notNull(),
+		// Set by admin "re-download missing files"; the worker downloads the file again and clears it.
+		needsRepair: integer('needs_repair', { mode: 'boolean' }).notNull().default(false),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 	},
 	(t) => [index('media_md5').on(t.md5), index('media_rating').on(t.rating)]

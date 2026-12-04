@@ -10,6 +10,9 @@ rate limit, md5 check, exact dedupe by md5), ffmpeg thumbnails, search with AND/
 tag autocomplete with counts, safe-only for anonymous, password login, admin for sources
 and subscriptions, Docker.
 
+Maintenance (`/admin/maintenance`): delete records whose file is missing, delete records with no
+post, queue missing files for the worker to download again (`media.needs_repair`).
+
 Next, in order:
 1. More sources: Gelbooru, rule34 (API key), e621, Moebooru.
 2. pHash + block check, variant sets.

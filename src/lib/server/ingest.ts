@@ -26,8 +26,8 @@ async function makeThumb(src: string, out: string) {
 	if ((await p.exited) !== 0) throw new Error(`ffmpeg thumb failed: ${await new Response(p.stderr).text()}`);
 }
 
-/** Download the file, check it, store it. Returns the media id. */
-async function downloadMedia(src: SourceRow, p: SitePost): Promise<number> {
+/** Download the file, check md5, write it and its thumbnail to disk. */
+export async function fetchAndStore(src: SourceRow, p: SitePost) {
 	// shortcut: whole file in memory (videos can be ~100 MB). Stream to disk if memory becomes a problem.
 	const a = ADAPTERS[src.kind];
 	const res = await politeFetch(src.id, a.minIntervalMs, p.fileUrl, a.headers(src));
@@ -42,10 +42,15 @@ async function downloadMedia(src: SourceRow, p: SitePost): Promise<number> {
 		await Bun.write(file, bytes);
 	}
 	await makeThumb(file, thumbPath(sha256));
+	return { sha256, md5, size: bytes.length };
+}
 
+/** Download and store a new file. Returns the media id. */
+async function downloadMedia(src: SourceRow, p: SitePost): Promise<number> {
+	const { sha256, md5, size } = await fetchAndStore(src, p);
 	const [row] = db
 		.insert(media)
-		.values({ sha256, md5, ext: p.ext, width: p.width, height: p.height, size: bytes.length, rating: p.rating })
+		.values({ sha256, md5, ext: p.ext, width: p.width, height: p.height, size, rating: p.rating })
 		.onConflictDoUpdate({ target: media.sha256, set: { md5 } })
 		.returning({ id: media.id })
 		.all();
