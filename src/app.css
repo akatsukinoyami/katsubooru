@@ -63,6 +63,23 @@
     @apply text-zinc-500;
   }
 
+  /* Site state on a subscription: green = checked, amber = not checked yet, red = error, grey = off. */
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs;
+  }
+  .pill-ok {
+    @apply bg-green-900/40 text-green-300;
+  }
+  .pill-pending {
+    @apply bg-amber-900/40 text-amber-300;
+  }
+  .pill-error {
+    @apply bg-red-900/40 text-red-300;
+  }
+  .pill-off {
+    @apply bg-zinc-800 text-zinc-500;
+  }
+
   /* Dense data table. The .wide cell soaks up remaining width; the rest size
      to their content. */
   .tbl {

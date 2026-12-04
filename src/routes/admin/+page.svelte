@@ -30,7 +30,7 @@
 		<th class="sm:min-w-80"><a href="?sort=name" class={data.sort === 'name' ? 'text-zinc-100' : 'text-zinc-400'}>Query{data.sort === 'name' ? ' ↑' : ''}</a></th>
 		<th><a href="?sort=stars" class={data.sort === 'stars' ? 'text-zinc-100' : 'text-zinc-400'}>Stars{data.sort === 'stars' ? ' ↓' : ''}</a></th>
 		<th><a href="?sort=date" class={data.sort === 'date' ? 'text-zinc-100' : 'text-zinc-400'}>Added{data.sort === 'date' ? ' ↓' : ''}</a></th>
-		<th class="wide">Progress per source</th><th></th>
+		<th class="wide">Sources</th><th></th>
 	</tr></thead>
 	<tbody>
 		{#each data.subscriptions as s (s.id)}
@@ -64,16 +64,18 @@
 					</form>
 				</td>
 				<td data-label="Added" class="text-zinc-400">{s.createdAt.toLocaleDateString()}</td>
-				<td class="wide" data-label="Progress"><div>
+				<td class="wide" data-label="Sources"><div class="flex flex-wrap gap-1">
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
-						<div class="flex items-center gap-1.5" class:opacity-50={!st.enabled}>
+						{@const state = !st.enabled ? 'off' : st.lastError ? 'error' : st.lastCheckAt ? 'ok' : 'pending'}
+						{@const info = `${st.source}: ${state}\nlast seen id: ${st.maxSeenId}\nchecked: ${fmt(st.lastCheckAt)}${st.lastError ? `\nerror: ${st.lastError}` : ''}`}
+						<span class="pill pill-{state}">
 							<form method="POST" action={act('toggleSource')} use:enhance class="contents">
 								<input type="hidden" name="id" value={s.id} /><input type="hidden" name="source" value={st.sourceId} /><input type="hidden" name="on" value={st.enabled ? '0' : '1'} />
-								<button class="cursor-pointer text-zinc-400 hover:text-zinc-100" title="{st.enabled ? 'Stop' : 'Start'} checking {st.source} for this query" aria-label="{st.enabled ? 'Turn off' : 'Turn on'} {st.source}"><Icon name={st.enabled ? 'pause' : 'play'} size={14} /></button>
+								<button class="cursor-pointer opacity-70 hover:opacity-100" title="{st.enabled ? 'Stop' : 'Start'} checking {st.source} for this query" aria-label="{st.enabled ? 'Turn off' : 'Turn on'} {st.source}"><Icon name={st.enabled ? 'pause' : 'play'} size={12} /></button>
 							</form>
-							{st.source}: id &gt; {st.maxSeenId}, checked {fmt(st.lastCheckAt)}
-							{#if st.lastError}<span class="inline-flex cursor-help items-center gap-1 text-red-400" title={st.lastError}><Icon name="error" />error</span>{/if}
-						</div>
+							{st.source}
+							<span class="cursor-help opacity-70" title={info} aria-label={info} role="img"><Icon name="info" size={12} /></span>
+						</span>
 					{:else}
 						<em class="text-zinc-500">waiting for worker</em>
 					{/each}
