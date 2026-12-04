@@ -1,0 +1,29 @@
+// Icon dictionary (same idea as PerlicaGovernor): one MDI icon per concept.
+// Use <Icon name="search" /> instead of importing from @mdi/js.
+import {
+	mdiMagnify, mdiCogOutline, mdiLogin, mdiLogout, mdiPlus, mdiTrashCanOutline, mdiReload,
+	mdiPause, mdiPlay, mdiContentSave, mdiArrowLeft, mdiChevronLeft, mdiChevronRight,
+	mdiDownload, mdiOpenInNew, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle
+} from '@mdi/js';
+
+export const ICONS = {
+	search: mdiMagnify,
+	settings: mdiCogOutline,
+	login: mdiLogin,
+	logout: mdiLogout,
+	add: mdiPlus,
+	delete: mdiTrashCanOutline,
+	reload: mdiReload,
+	pause: mdiPause,
+	play: mdiPlay,
+	save: mdiContentSave,
+	back: mdiArrowLeft,
+	prev: mdiChevronLeft,
+	next: mdiChevronRight,
+	download: mdiDownload,
+	external: mdiOpenInNew,
+	source: mdiDatabaseOutline,
+	maintenance: mdiWrenchOutline,
+	error: mdiAlertCircle
+};
+export type IconName = keyof typeof ICONS;

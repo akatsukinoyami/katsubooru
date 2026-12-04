@@ -52,10 +52,11 @@
 	}
 </script>
 
-<div class="tag-input">
+<div class="relative flex-1">
 	<input
 		bind:this={input}
 		bind:value
+		class="input"
 		name="q"
 		type="search"
 		placeholder="tag1 -tag2 {'{'}a ~ b{'}'} rating:g"
@@ -70,23 +71,14 @@
 		onblur={() => setTimeout(close, 150)}
 	/>
 	{#if suggestions.length}
-		<ul id="tag-suggestions" role="listbox">
+		<ul id="tag-suggestions" role="listbox" class="absolute inset-x-0 z-10 mt-1 overflow-hidden rounded-md border border-zinc-700 bg-zinc-900 text-sm shadow-lg">
 			{#each suggestions as s, i (s.name)}
-				<li id="tag-s-{i}" role="option" aria-selected={i === active} class:active={i === active} class={s.type}>
-					<button type="button" tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => pick(s)}>
-						<span>{s.name}</span><span class="count">{s.count}</span>
+				<li id="tag-s-{i}" role="option" aria-selected={i === active} class="{s.type} {i === active ? 'bg-zinc-800' : 'hover:bg-zinc-800'}">
+					<button type="button" tabindex="-1" class="flex w-full cursor-pointer justify-between px-2.5 py-1.5" onmousedown={(e) => e.preventDefault()} onclick={() => pick(s)}>
+						<span>{s.name}</span><span class="text-zinc-500">{s.count}</span>
 					</button>
 				</li>
 			{/each}
 		</ul>
 	{/if}
 </div>
-
-<style>
-	.tag-input { position: relative; flex: 1; }
-	input { width: 100%; }
-	ul { position: absolute; z-index: 10; left: 0; right: 0; margin: 0; padding: 0; list-style: none; background: var(--bg2); border: 1px solid var(--line); }
-	button { all: unset; display: flex; justify-content: space-between; width: 100%; padding: 0.3rem 0.5rem; cursor: pointer; box-sizing: border-box; }
-	li.active, li:hover { background: var(--line); }
-	.count { opacity: 0.6; }
-</style>

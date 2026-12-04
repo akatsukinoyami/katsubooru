@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* Look copied from PerlicaGovernor/web/src/app.css: dark, dense, chrome-less buttons.
+   Only the classes this app uses. Keep both in step by hand. */
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-zinc-950 text-zinc-100;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  h1 {
+    @apply mb-3 text-lg font-semibold;
+  }
+  h2 {
+    @apply mb-1.5 text-sm font-semibold text-zinc-400;
+  }
+  a {
+    @apply text-blue-400 hover:text-blue-300;
+  }
+}
+
+@layer components {
+  /* Chrome-less buttons: no background/border, just a coloured icon + label.
+     Colour marks intent (blue = primary, zinc = secondary, red = danger). */
+  .btn {
+    @apply inline-flex h-8 shrink-0 cursor-pointer items-center justify-center
+      gap-1.5 whitespace-nowrap rounded-md px-2 text-sm font-medium text-blue-400
+      transition-colors hover:text-blue-300 active:scale-95
+      disabled:cursor-default disabled:text-zinc-600 disabled:active:scale-100;
+  }
+  .btn-ghost {
+    @apply text-zinc-400 hover:text-zinc-100;
+  }
+  .btn-danger {
+    @apply text-red-400 hover:text-red-300;
+  }
+  .btn-run {
+    @apply text-green-400 hover:text-green-300;
+  }
+  .btn-sm {
+    @apply h-7 px-1.5 text-xs;
+  }
+  .btn svg {
+    @apply size-5;
+  }
+
+  .input {
+    @apply w-full rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1.5
+      text-sm text-zinc-100 outline-none focus:border-blue-500;
+  }
+
+  .card {
+    @apply rounded-lg border border-zinc-800 bg-zinc-900 p-4;
+  }
+
+  .tag {
+    @apply inline-block rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300;
+  }
+  .tag-off {
+    @apply text-zinc-500;
+  }
+
+  /* Dense data table. The .wide cell soaks up remaining width; the rest size
+     to their content. */
+  .tbl {
+    @apply w-full border-collapse;
+  }
+  .tbl th {
+    @apply border-b border-zinc-800 px-2 py-1 text-left
+      text-[12px] font-semibold text-zinc-400;
+  }
+  .tbl td {
+    @apply border-b border-zinc-800 px-2 py-1 align-top text-[13px];
+  }
+  .tbl th:not(.wide),
+  .tbl td:not(.wide) {
+    @apply w-px whitespace-nowrap;
+  }
+  .tbl .wide {
+    @apply w-full whitespace-normal;
+  }
+
+  /* Booru tag types, same colours as the big boorus. */
+  .artist, .artist a { @apply text-orange-400; }
+  .character, .character a { @apply text-green-400; }
+  .copyright, .copyright a { @apply text-purple-400; }
+  .meta, .meta a { @apply text-yellow-300; }
+}

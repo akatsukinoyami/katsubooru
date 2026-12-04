@@ -1,7 +1,12 @@
 <script lang="ts">
+	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import { page } from '$app/state';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let { children, data } = $props();
+	const tab = (on: boolean) =>
+		`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm no-underline ${on ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`;
 </script>
 
 <svelte:head>
@@ -9,33 +14,18 @@
 	<title>booru-mirror</title>
 </svelte:head>
 
-<nav>
-	<a href="/">Search</a>
-	{#if data.isAdmin}<a href="/admin">Admin</a>{/if}
-	<span class="spacer"></span>
-	{#if data.loggedIn}
-		<form method="POST" action="/logout"><button>Log out</button></form>
-	{:else}
-		<a href="/login">Log in</a>
+<header class="sticky top-0 z-20 flex items-center gap-1 border-b border-zinc-800 bg-zinc-900 px-4 py-2">
+	<strong class="mr-2 text-zinc-100">booru-mirror</strong>
+	<a href="/" class={tab(page.url.pathname === '/' || page.url.pathname.startsWith('/media'))}><Icon name="search" />Search</a>
+	{#if data.isAdmin}
+		<a href="/admin" class={tab(page.url.pathname.startsWith('/admin'))}><Icon name="settings" />Admin</a>
 	{/if}
-</nav>
+	<span class="flex-1"></span>
+	{#if data.loggedIn}
+		<form method="POST" action="/logout"><button class="btn btn-ghost btn-sm"><Icon name="logout" />Log out</button></form>
+	{:else}
+		<a href="/login" class="btn btn-ghost btn-sm"><Icon name="login" />Log in</a>
+	{/if}
+</header>
 
-<main>{@render children()}</main>
-
-<style>
-	:global(:root) { --bg: #16161a; --bg2: #222228; --fg: #e8e8ec; --line: #34343c; --accent: #7aa2ff; color-scheme: dark; }
-	:global(body) { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-	:global(a) { color: var(--accent); }
-	:global(input, button, select) { font: inherit; padding: 0.35rem 0.5rem; background: var(--bg2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; }
-	:global(button) { cursor: pointer; }
-	:global(table) { border-collapse: collapse; }
-	:global(td, th) { padding: 0.3rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; }
-	:global(.artist, .artist a) { color: #f0a050; }
-	:global(.character, .character a) { color: #60c060; }
-	:global(.copyright, .copyright a) { color: #c080f0; }
-	:global(.meta, .meta a) { color: #e0d060; }
-	nav { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); }
-	nav form { margin: 0; }
-	.spacer { flex: 1; }
-	main { padding: 1rem; }
-</style>
+<main class="w-full px-4 py-3">{@render children()}</main>

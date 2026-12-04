@@ -1,18 +1,23 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let { data, form } = $props();
 </script>
 
-<h1>Maintenance</h1>
-<p><a href="/admin">← Admin</a></p>
-{#if form?.done}<p role="status">{form.done}</p>{/if}
+<div class="mb-3 flex items-center gap-2">
+	<a href="/admin" class="btn btn-ghost" aria-label="Back to admin"><Icon name="back" /></a>
+	<h1 class="mb-0">Maintenance</h1>
+</div>
+{#if form?.done}<p role="status" class="mb-3 text-sm text-green-400">{form.done}</p>{/if}
 
-<form method="POST" use:enhance>
+<form method="POST" use:enhance class="card grid max-w-3xl gap-1 text-sm">
 	<p>Records with the file missing on disk: <b>{data.missing.length}</b> ({data.repairable.length} can be downloaded again).</p>
 	<p>Records with no post (their source was removed): <b>{data.orphans.length}</b>.</p>
 	<p>Waiting for the worker to download: <b>{data.queued}</b>.</p>
-	<button formaction="?/queueRepair" disabled={!data.repairable.length}>Download missing files again</button>
-	<button formaction="?/deleteMissing" disabled={!data.missing.length}>Delete records without a file</button>
-	<button formaction="?/deleteOrphans" disabled={!data.orphans.length}>Delete records without a post</button>
+	<div class="mt-2 flex flex-wrap justify-end">
+		<button class="btn btn-danger" formaction="?/deleteOrphans" disabled={!data.orphans.length}><Icon name="delete" />Delete records without a post</button>
+		<button class="btn btn-danger" formaction="?/deleteMissing" disabled={!data.missing.length}><Icon name="delete" />Delete records without a file</button>
+		<button class="btn" formaction="?/queueRepair" disabled={!data.repairable.length}><Icon name="download" />Download missing files again</button>
+	</div>
 </form>
