@@ -1,6 +1,7 @@
 import { parseRating } from '../../rating';
 import type { Rating } from '../db/schema';
 import { politeFetch } from './http';
+import { unknownTags } from './tagTypes';
 import type { Adapter, SiteMeta, SitePost, SourceRow } from './types';
 
 // One adapter for the Gelbooru "dapi" API: gelbooru.com and api.rule34.xxx. See docs/sources/gelbooru.md.
@@ -71,12 +72,11 @@ async function readJson<T>(res: Response): Promise<T | null> {
 	return v as T;
 }
 
-// Tag types do not come with gelbooru posts. Looked up once per name and kept for the process.
-// shortcut: in-memory only, so each worker restart looks up the tags again. Store in the tag table if that gets slow.
+// Tag types do not come with gelbooru posts. From our tag table, else looked up once per name.
 const knownTypes = new Map<string, string>();
 
 async function lookupTypes(src: SourceRow, names: string[]) {
-	const todo = [...new Set(names)].filter((n) => !knownTypes.has(n));
+	const todo = unknownTags(knownTypes, names);
 	for (let i = 0; i < todo.length; i += API_PAGE) {
 		const batch = todo.slice(i, i + API_PAGE);
 		const res = await politeFetch(src.id, gelbooru.minIntervalMs, apiUrl(src, 'tag', { names: batch.join(' '), limit: String(API_PAGE) }));

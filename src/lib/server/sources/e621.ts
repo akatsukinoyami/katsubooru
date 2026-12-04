@@ -1,6 +1,7 @@
 import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
 import { politeFetch } from './http';
+import { unknownTags } from './tagTypes';
 import type { Adapter, SiteMeta, SitePool, SitePost, SourceRow } from './types';
 
 // e621.net (and e926.net, its safe-only copy). See docs/sources/e621.md.
@@ -54,12 +55,11 @@ export function mapE621(p: E621Post, typeOf: (name: string) => string): SitePost
 	};
 }
 
-// Tag types do not come with posts. Looked up once per name and kept for the process.
-// shortcut: in-memory only, like gelbooru.ts. Store in the tag table if restarts get slow.
+// Tag types do not come with posts. From our tag table, else looked up once per name.
 const knownTypes = new Map<string, string>();
 
 async function lookupTypes(src: SourceRow, names: string[]) {
-	const todo = [...new Set(names)].filter((n) => !knownTypes.has(n));
+	const todo = unknownTags(knownTypes, names);
 	for (let i = 0; i < todo.length; i += 100) {
 		const batch = todo.slice(i, i + 100);
 		const url = new URL('/tags.json', src.baseUrl);

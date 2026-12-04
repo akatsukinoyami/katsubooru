@@ -28,7 +28,7 @@ Next, in order:
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
    (like booru blacklists). Anonymous: a cookie per browser, set on `/settings` (done, search only).
    Logged in: the list lives in the user row, not in the cookie (comes with accounts, step 6).
-   Left: hide in sets/pools.
+8. i18n: UI text in several languages (at least English and Russian).
 
 ## Goals
 

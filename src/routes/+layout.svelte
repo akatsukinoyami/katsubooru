@@ -16,7 +16,7 @@
 
 <header class="sticky top-0 z-20 flex items-center gap-1 border-b border-zinc-800 bg-zinc-900 px-4 py-2">
 	<a href="/" class="mr-2 flex items-center gap-2 no-underline"><img src={favicon} alt="" class="size-6" /><strong class="text-zinc-100">KatsuBooru</strong></a>
-	<a href="/" class={tab(page.url.pathname === '/' || page.url.pathname.startsWith('/media'))}><Icon name="search" />Search</a>
+	<a href="/" class={tab(page.url.pathname === '/' || page.url.pathname.startsWith('/media'))}><Icon name="posts" />Search</a>
 	<a href="/sets" class={tab(page.url.pathname.startsWith('/sets'))}><Icon name="sets" />Sets</a>
 	<span class="flex-1"></span>
 	<a href="/settings" class={tab(page.url.pathname.startsWith('/settings'))} title="Settings" aria-label="Settings"><Icon name="settings" /></a>
