@@ -16,7 +16,8 @@ post, queue missing files for the worker to download again (`media.needs_repair`
 Next, in order:
 1. More sources: Gelbooru and rule34 (one `gelbooru` adapter, done), e621, Moebooru (all done).
 2. pHash + variants. Done: pHash per media (worker), "Variants" and "Related" on the media page.
-   Left: block check, merge of near-same files (now never merged, only shown as variants).
+   Merge of near-same files: done (worker, after pHash). Left: videos and gifs (never merged), a split button.
+   Later: Twitter etc. via gallery-dl, only as a better file or an artist tag; booru posts give the tags.
 3. Pools → image sets. Done for Danbooru, e621 (series only) and Moebooru (all pools): `/sets`, set page, page bar on media,
    missing pages + "Fetch missing pages", pools from several sites merged into one set.
    Left: manual sets, a split button for wrongly merged sets.
@@ -126,8 +127,9 @@ removed) give the same or almost the same hash. These are variants, not duplicat
 
 So pHash only finds candidates. Merge rule:
 1. Same md5 → merge.
-2. pHash close → candidate. Then compare both files at the same size (e.g. 512 px) in small
-   blocks (e.g. 16×16 grid). Merge only if every block is close.
+2. pHash close (<= 8) → candidate. Then compare both files at 256×256 in 4×4 px blocks: the mean color
+   of each block. Merge only if every block is close (max channel difference <= 12).
+   Measured on our files: recompression and resize give up to ~7, a 2% box or an 8% color patch 15+.
    One block with a big difference = variant.
 3. Same aspect ratio required. Source hints help: same pixiv/twitter URL → likely same;
    site says parent/child → variant.
@@ -136,7 +138,7 @@ So pHash only finds candidates. Merge rule:
 Mistake cost: a wrong merge loses a file, a missed merge only wastes disk. When in doubt, do not merge.
 
 When two posts match: keep the best file (bigger resolution, then lossless format, then bigger file).
-Both source posts link to the same `media` row.
+Both source posts link to the same `media` row. The other file is deleted; each post keeps its own md5.
 
 ## Image sets
 
@@ -202,7 +204,8 @@ Sites can name one thing in different ways. Tags stay as the sites give them; an
 - `subscription` — tag query
 - `sub_state` — subscription × source → max_seen_id, last_check
 - `media` — rating (strictest of its posts), file path, sha256, phash, width, height, format, size
-- `post` — source + source post id → media_id, rating, author, score, url
+- `post` — source + source post id → media_id, md5 (the site's; after a merge it can differ from media.md5),
+  rating, author, score, url
 - `tag_alias` — name → target name (one level: a target is never an alias)
 - `tag_merge_suggestion` — tag a, tag b, shared, score, status (new / done / rejected)
 - `tag` — our own tag: name, type (artist, character, ...), `media_count`, `safe_count` (kept up to date by the worker)

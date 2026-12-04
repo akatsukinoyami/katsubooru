@@ -10,8 +10,8 @@ test('aliases group names; tags stay; each site gets the name it uses', () => {
 	const [a, b] = db.insert(tag).values([{ name: 'cat_ears' }, { name: 'nekomimi' }]).returning().all();
 	const [m] = db.insert(media).values({ sha256: 'zz', md5: 'zz', ext: 'jpg', width: 1, height: 1, size: 1, rating: 'g' }).returning().all();
 	const [p1, p2] = db.insert(post).values([
-		{ sourceId: gel.id, sourcePostId: 1, mediaId: m.id, rating: 'g' },
-		{ sourceId: dan.id, sourcePostId: 1, mediaId: m.id, rating: 'g' }
+		{ sourceId: gel.id, sourcePostId: 1, md5: '', mediaId: m.id, rating: 'g' },
+		{ sourceId: dan.id, sourcePostId: 1, md5: '', mediaId: m.id, rating: 'g' }
 	]).returning().all();
 	db.insert(postTag).values([{ postId: p1.id, tagId: a.id }, { postId: p2.id, tagId: b.id }]).run();
 
@@ -36,8 +36,8 @@ test('suggestions: different names for the same pictures on two sites', () => {
 	for (let i = 0; i < 5; i++) {
 		const [m] = db.insert(media).values({ sha256: `s${i}`, md5: `s${i}`, ext: 'jpg', width: 1, height: 1, size: 1, rating: 'g' }).returning().all();
 		const [px, py] = db.insert(post).values([
-			{ sourceId: x.id, sourcePostId: i, mediaId: m.id, rating: 'g' },
-			{ sourceId: y.id, sourcePostId: i, mediaId: m.id, rating: 'g' }
+			{ sourceId: x.id, sourcePostId: i, md5: '', mediaId: m.id, rating: 'g' },
+			{ sourceId: y.id, sourcePostId: i, md5: '', mediaId: m.id, rating: 'g' }
 		]).returning().all();
 		db.insert(postTag).values([
 			{ postId: px.id, tagId: ta.id }, { postId: py.id, tagId: tb.id },

@@ -45,3 +45,30 @@ export async function phashFile(file: string): Promise<string> {
 	if ((await p.exited) !== 0 || px.length !== N * N) throw new Error(`ffmpeg phash failed: ${await new Response(p.stderr).text()}`);
 	return phashOf(px);
 }
+
+const GRID = 64; // blocks per side
+const CELL = 4; // pixels per block side, so both files are compared at 256×256 (a small copy is rarely below that)
+
+async function rgbGrid(file: string) {
+	const p = Bun.spawn(
+		['ffmpeg', '-v', 'error', '-i', file, '-vf', `scale=${GRID * CELL}:${GRID * CELL},format=rgb24`, '-frames:v', '1', '-f', 'rawvideo', '-'],
+		{ stdout: 'pipe', stderr: 'pipe' }
+	);
+	const px = new Uint8Array(await new Response(p.stdout).arrayBuffer());
+	if ((await p.exited) !== 0 || px.length !== (GRID * CELL) ** 2 * 3) throw new Error(`ffmpeg grid failed: ${await new Response(p.stderr).text()}`);
+	// Mean color of each block: compression noise cancels out, a real edit (bar, text, color) does not.
+	const W = GRID * CELL;
+	const mean = new Float32Array(GRID * GRID * 3);
+	for (let y = 0; y < W; y++)
+		for (let x = 0; x < W; x++)
+			for (let c = 0; c < 3; c++) mean[((((y / CELL) | 0) * GRID + ((x / CELL) | 0)) * 3) + c] += px[(y * W + x) * 3 + c] / (CELL * CELL);
+	return mean;
+}
+
+/** Worst block of two pictures: the biggest difference (0–255) of one color channel's mean in one 4×4 block. */
+export async function worstBlock(a: string, b: string): Promise<number> {
+	const [x, y] = await Promise.all([rgbGrid(a), rgbGrid(b)]);
+	let worst = 0;
+	for (let i = 0; i < x.length; i++) worst = Math.max(worst, Math.abs(x[i] - y[i]));
+	return worst;
+}

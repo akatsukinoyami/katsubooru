@@ -2,8 +2,10 @@
 // See PLAN.md "Image sets".
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from './db/index.ts';
-import { ingest, mediaPath, recountTags } from './ingest.ts';
-import { hamming, phashFile } from './phash.ts';
+import { rmSync } from 'node:fs';
+import { strictest } from '../rating.ts';
+import { ingest, mediaPath, recountTags, thumbPath } from './ingest.ts';
+import { hamming, phashFile, worstBlock } from './phash.ts';
 import { hasAnyTag } from './search.ts';
 import { ADAPTERS } from './sources/index.ts';
 import type { SitePool, SourceRow } from './sources/types.ts';
@@ -33,9 +35,9 @@ export function mergeOrder(lists: string[][]): string[] {
 
 // ---- Worker steps ----
 
-/** Worker step: pHash for up to 100 media. '' = could not hash (do not retry). */
+/** Worker step: pHash for up to 100 media, then merge each with its near-duplicate. '' = could not hash (do not retry). */
 export async function hashMedia() {
-	const rows = db.select({ id: media.id, sha256: media.sha256, ext: media.ext }).from(media).where(isNull(media.phash)).limit(100).all();
+	const rows = db.select().from(media).where(isNull(media.phash)).limit(100).all();
 	for (const m of rows) {
 		let phash = '';
 		try {
@@ -44,15 +46,54 @@ export async function hashMedia() {
 			console.error(`phash: media ${m.id}:`, e);
 		}
 		db.update(media).set({ phash }).where(eq(media.id, m.id)).run();
+		try {
+			if (phash) await mergeNearDuplicate({ ...m, phash });
+		} catch (e) {
+			console.error(`merge: media ${m.id}:`, e);
+		}
 	}
 	if (rows.length) console.log(`phash: ${rows.length} media`);
+}
+
+type MediaRow = typeof media.$inferSelect;
+// Videos and gifs: one frame says too little. shortcut: never merged; compare a few frames if video dupes pile up.
+const STILL = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']);
+const SAME_BLOCK = 12; // max worstBlock for one picture: recompression gives up to ~7, a small edit 15+ (PLAN.md)
+
+/** The file to keep: more pixels, then lossless, then the bigger file. */
+const better = (a: MediaRow, b: MediaRow) =>
+	a.width * a.height - b.width * b.height || +(a.ext === 'png') - +(b.ext === 'png') || a.size - b.size;
+
+/**
+ * Same picture as another media (close pHash, same aspect, every block close)? Then keep the best file,
+ * move all posts to it and delete the other file. Its posts keep their own md5, so sets and dedupe still find it.
+ */
+export async function mergeNearDuplicate(m: MediaRow) {
+	if (!STILL.has(m.ext) || !m.phash) return;
+	const aspect = m.width / m.height;
+	const candidates = db.select().from(media).where(sql`${media.phash} != '' AND ${media.id} != ${m.id}`).all()
+		.filter((o) => STILL.has(o.ext) && hamming(m.phash!, o.phash!) <= NEAR && Math.abs(o.width / o.height / aspect - 1) <= ASPECT)
+		.sort((a, b) => hamming(m.phash!, a.phash!) - hamming(m.phash!, b.phash!));
+	for (const o of candidates) {
+		if ((await worstBlock(mediaPath(m.sha256, m.ext), mediaPath(o.sha256, o.ext))) > SAME_BLOCK) continue;
+		const [keep, drop] = better(m, o) >= 0 ? [m, o] : [o, m];
+		db.transaction((tx) => {
+			tx.update(post).set({ mediaId: keep.id }).where(eq(post.mediaId, drop.id)).run();
+			tx.update(media).set({ rating: strictest(keep.rating, drop.rating) }).where(eq(media.id, keep.id)).run();
+			tx.delete(media).where(eq(media.id, drop.id)).run();
+		});
+		rmSync(mediaPath(drop.sha256, drop.ext), { force: true });
+		rmSync(thumbPath(drop.sha256), { force: true });
+		console.log(`merge: media ${drop.id} into ${keep.id} (same picture, kept the better file)`);
+		return keep.id;
+	}
 }
 
 /** md5 of each page post. From our DB when we have the post, else one site request per 100 posts (no file download). */
 async function pageMd5s(src: SourceRow, ids: number[]) {
 	const md5 = new Map<number, string>();
 	for (let i = 0; i < ids.length; i += 500) {
-		const known = db.select({ sid: post.sourcePostId, md5: media.md5 }).from(post).innerJoin(media, eq(media.id, post.mediaId))
+		const known = db.select({ sid: post.sourcePostId, md5: post.md5 }).from(post)
 			.where(and(eq(post.sourceId, src.id), inArray(post.sourcePostId, ids.slice(i, i + 500)))).all();
 		for (const k of known) md5.set(k.sid, k.md5);
 	}
@@ -170,8 +211,8 @@ function pagesOf(setId: number, visible: SQL): Page[] {
 	const found = new Map<string, { id: number; ok: number }>();
 	for (let i = 0; i < md5s.length; i += 500) {
 		for (const m of db.all<{ id: number; md5: string; ok: number }>(sql`
-			SELECT m.id, m.md5, (${visible}) AS ok FROM media m
-			WHERE m.md5 IN (${sql.join(md5s.slice(i, i + 500).map((x) => sql`${x}`), sql`, `)})`)) found.set(m.md5, m);
+			SELECT DISTINCT m.id, p.md5, (${visible}) AS ok FROM post p JOIN media m ON m.id = p.media_id
+			WHERE p.md5 IN (${sql.join(md5s.slice(i, i + 500).map((x) => sql`${x}`), sql`, `)})`)) found.set(m.md5, m);
 	}
 	return order.map((key) => {
 		const r = first.get(key)!;
@@ -193,7 +234,7 @@ export function setsOfMedia(mediaId: number) {
 	return db.all<{ id: number; title: string; fetchMissing: number }>(sql`
 		SELECT DISTINCT s.id, s.title, s.fetch_missing AS fetchMissing FROM set_page sp
 		JOIN set_source ss ON ss.id = sp.set_source_id JOIN image_set s ON s.id = ss.set_id
-		WHERE sp.md5 = (SELECT md5 FROM media WHERE id = ${mediaId})`);
+		WHERE sp.md5 IN (SELECT md5 FROM post WHERE media_id = ${mediaId})`);
 }
 
 const NEAR = 8; // max pHash distance for the same picture without a site link

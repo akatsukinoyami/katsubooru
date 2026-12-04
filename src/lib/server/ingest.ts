@@ -95,7 +95,9 @@ export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'link
 		.get();
 	if (known) return 'known';
 
-	const existing = db.select({ id: media.id, rating: media.rating }).from(media).where(eq(media.md5, p.md5)).get();
+	// post.md5, not media.md5: after a near-duplicate merge the kept file has another md5.
+	const existing = db.select({ id: media.id, rating: media.rating }).from(post).innerJoin(media, eq(media.id, post.mediaId))
+		.where(eq(post.md5, p.md5)).get();
 	const mediaId = existing?.id ?? (await downloadMedia(src, p));
 	const ids = tagIds(p.tags);
 
@@ -105,6 +107,7 @@ export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'link
 			.values({
 				sourceId: src.id,
 				sourcePostId: p.id,
+				md5: p.md5,
 				mediaId,
 				rating: p.rating,
 				score: p.score,

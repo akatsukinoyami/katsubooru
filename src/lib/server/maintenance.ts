@@ -34,11 +34,11 @@ export function deleteMedia(ids: number[]) {
 	return rows.length;
 }
 
-/** Worker step: download files again for media flagged by admin. Uses the first post on an enabled source. */
+/** Worker step: download files again for media flagged by admin. Uses the first post with this exact file on an enabled source. */
 export async function repairQueued() {
 	const todo = db.all<{ id: number; sha256: string; sourceId: number; sourcePostId: number }>(sql`
 		SELECT m.id, m.sha256, p.source_id AS sourceId, p.source_post_id AS sourcePostId
-		FROM media m JOIN post p ON p.media_id = m.id JOIN source s ON s.id = p.source_id AND s.enabled = 1
+		FROM media m JOIN post p ON p.media_id = m.id AND p.md5 = m.md5 JOIN source s ON s.id = p.source_id AND s.enabled = 1
 		WHERE m.needs_repair = 1 GROUP BY m.id`);
 	for (const t of todo) {
 		try {

@@ -70,6 +70,8 @@ export const post = sqliteTable(
 			.notNull()
 			.references(() => source.id, { onDelete: 'cascade' }),
 		sourcePostId: integer('source_post_id').notNull(),
+		// md5 the site gives for this post. After a near-duplicate merge it can differ from media.md5 (we keep the best file).
+		md5: text('md5').notNull(),
 		mediaId: integer('media_id')
 			.notNull()
 			.references(() => media.id, { onDelete: 'cascade' }),
@@ -93,7 +95,8 @@ export const post = sqliteTable(
 	(t) => [
 		uniqueIndex('post_source_post').on(t.sourceId, t.sourcePostId),
 		index('post_media').on(t.mediaId),
-		index('post_parent').on(t.sourceId, t.parentId)
+		index('post_parent').on(t.sourceId, t.parentId),
+		index('post_md5').on(t.md5)
 	]
 );
 
