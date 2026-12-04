@@ -114,7 +114,8 @@ async function fetchNotes(src: SourceRow, postId: number) {
 export const gelbooru: Adapter = {
 	minIntervalMs: 1000,
 	apiUserLabel: 'API user id (number, from account options)',
-	headers: () => ({}),
+	// Only used for file downloads. Without a Referer from the site, gelbooru redirects images to a hotlink HTML page.
+	headers: (src) => ({ Referer: gelbooru.postUrl(src, 0).replace(/index\.php.*/, '') }),
 	// rule34's API host is api.rule34.xxx; its post pages live on rule34.xxx.
 	// The API has no "many ids" query ({id:1 ~ id:2} gives nothing), so one id per query.
 	idsQueries: (ids) => ids.map((id) => `id:${id}`),
