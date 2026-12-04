@@ -14,6 +14,7 @@
 	<a href="/admin/sources" class="btn btn-ghost"><Icon name="source" />Sources and API keys</a>
 	<a href="/admin/tags" class="btn btn-ghost"><Icon name="tags" />Tags</a>
 	<a href="/admin/maintenance" class="btn btn-ghost"><Icon name="maintenance" />Maintenance</a>
+	<a href="/admin/log" class="btn btn-ghost"><Icon name="log" />Log</a>
 	<span class="flex-1"></span>
 	<span class="text-sm text-zinc-400">{data.totals?.media} media · {data.totals?.posts} posts · {data.totals?.tags} tags</span>
 </div>

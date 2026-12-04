@@ -2,6 +2,7 @@
 // Run: bun src/worker.ts
 import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
+import { format } from 'node:util';
 import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS } from './lib/server/config';
 import { db, schema } from './lib/server/db';
 import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest';
@@ -12,8 +13,18 @@ import { HttpError } from './lib/server/sources/http';
 import { ratingFilter, siteRatings } from './lib/rating';
 import { saveAliasPairs, siteTags } from './lib/server/aliases';
 
-const { source, subscription, subState } = schema;
+const { source, subscription, subState, log } = schema;
 const LOOP_MS = 60_000;
+const LOG_KEEP = 5000;
+
+// Everything the worker prints also goes to the `log` table, for the admin log page.
+for (const [fn, level] of [['log', 'info'], ['error', 'error']] as const) {
+	const print = console[fn];
+	console[fn] = (...args: unknown[]) => {
+		print(...args);
+		try { db.insert(log).values({ level, text: format(...args) }).run(); } catch { /* the log must never stop the worker */ }
+	};
+}
 
 /** Make sure every (enabled subscription, enabled source) pair has a state row. */
 function ensureStates() {
@@ -86,5 +97,6 @@ for (;;) {
 	await syncPools();
 	markVariants();
 	await fetchMissingPages();
+	db.run(sql`DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ${LOG_KEEP}`);
 	await Bun.sleep(LOOP_MS);
 }

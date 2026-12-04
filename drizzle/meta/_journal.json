@@ -92,6 +92,13 @@
       "when": 1796419365912,
       "tag": "0012_regroup_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796420292082,
+      "tag": "0013_worker_log",
+      "breakpoints": true
     }
   ]
 }

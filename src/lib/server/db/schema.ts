@@ -203,3 +203,15 @@ export const tagAliasReject = sqliteTable(
 	{ a: text('a').notNull(), b: text('b').notNull() },
 	(t) => [primaryKey({ columns: [t.a, t.b] })]
 );
+
+// What the worker printed, for the admin log page. The worker keeps the last LOG_KEEP lines.
+export const log = sqliteTable(
+	'log',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		at: integer('at', { mode: 'timestamp' }).notNull().$defaultFn(now),
+		level: text('level').$type<'info' | 'error'>().notNull(),
+		text: text('text').notNull()
+	},
+	(t) => [index('log_level').on(t.level)]
+);
