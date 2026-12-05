@@ -4,7 +4,7 @@ import { mediaPath, thumbPath } from './ingest';
 import type { Rating } from './db/schema';
 
 // Character names need a surer guess: a wrong one is worse than none. Usual cuts for WD taggers.
-const CUT = { general: 0.35, character: 0.85 };
+const CUT = { general: 0.45, character: 0.85 }; // general: below ~0.4 is mostly wrong (checked by hand)
 const RATING: Record<string, Rating> = { general: 'g', sensitive: 's', questionable: 'q', explicit: 'e' };
 
 export type AutoTag = { name: string; type: 'general' | 'character'; score: number };
