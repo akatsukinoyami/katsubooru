@@ -9,6 +9,8 @@ export class HttpError extends Error {
 }
 const RETRY_429_MS = 60_000;
 const MAX_429_RETRIES = 3;
+// A stalled connection must not stop the worker forever. Covers reading the body too (big videos on a slow line).
+const TIMEOUT_MS = 10 * 60_000;
 
 /**
  * fetch that keeps at least minIntervalMs between calls to the same source,
@@ -24,7 +26,7 @@ export async function politeFetch(
 		const wait = (lastCall.get(sourceId) ?? 0) + minIntervalMs - Date.now();
 		if (wait > 0) await Bun.sleep(wait);
 		lastCall.set(sourceId, Date.now());
-		const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...headers } });
+		const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
 		if (res.status === 429 && attempt < MAX_429_RETRIES) {
 			console.warn(`429 from ${new URL(url).host}, waiting ${RETRY_429_MS / 1000}s`);
 			await Bun.sleep(RETRY_429_MS);

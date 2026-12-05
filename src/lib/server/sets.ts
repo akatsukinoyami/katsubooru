@@ -213,7 +213,7 @@ export async function fetchMissingPages() {
 			try {
 				for (let i = 0; a.idsQueries && i < ids.length; i += 100) {
 					for (const q of a.idsQueries(ids.slice(i, i + 100))) {
-						for (const p of (await a.fetchAfter(src, q, 0)).posts) if ((await ingest(src, p)) !== 'known') n++;
+						for (const p of (await a.fetchAfter(src, q, 0)).posts) if (['new', 'linked'].includes(await ingest(src, p))) n++;
 					}
 				}
 			} catch (e) {

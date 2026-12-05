@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { MEDIA_DIR, THUMB_DIR } from './config';
+import { FFMPEG_TIMEOUT_MS, MEDIA_DIR, THUMB_DIR } from './config';
 import { db, schema } from './db';
 import { normTag } from '../query';
 import { strictest } from '../rating';
@@ -15,15 +15,18 @@ export const mediaPath = (sha256: string, ext: string) =>
 	join(MEDIA_DIR, sha256.slice(0, 2), sha256.slice(2, 4), `${sha256}.${ext}`);
 export const thumbPath = (sha256: string) => join(THUMB_DIR, sha256.slice(0, 2), `${sha256}.jpg`);
 
+/** This one file is bad (wrong md5, ffmpeg cannot read it). Skip the post, the rest goes on. */
+export class BadFile extends Error {}
+
 async function makeThumb(src: string, out: string) {
 	mkdirSync(dirname(out), { recursive: true });
 	// ffmpeg reads every format we get (jpg/png/gif/webp/avif/mp4/webm); `thumbnail` picks a good video frame.
 	const p = Bun.spawn(
 		['ffmpeg', '-v', 'error', '-y', '-i', src, '-vf',
 			'thumbnail,scale=300:300:force_original_aspect_ratio=decrease', '-frames:v', '1', out],
-		{ stderr: 'pipe' }
+		{ stderr: 'pipe', timeout: FFMPEG_TIMEOUT_MS }
 	);
-	if ((await p.exited) !== 0) throw new Error(`ffmpeg thumb failed: ${await new Response(p.stderr).text()}`);
+	if ((await p.exited) !== 0) throw new BadFile(`ffmpeg thumb failed: ${await new Response(p.stderr).text()}`);
 }
 
 /** Download the file, check md5, write it and its thumbnail to disk. */
@@ -33,7 +36,7 @@ export async function fetchAndStore(src: SourceRow, p: SitePost) {
 	const res = await politeFetch(src.id, a.minIntervalMs, p.fileUrl, a.headers(src));
 	const bytes = new Uint8Array(await res.arrayBuffer());
 	const md5 = new Bun.CryptoHasher('md5').update(bytes).digest('hex');
-	if (md5 !== p.md5) throw new Error(`md5 mismatch for post ${p.id}: got ${md5}, site says ${p.md5}`);
+	if (md5 !== p.md5) throw new BadFile(`md5 mismatch for post ${p.id}: got ${md5}, site says ${p.md5}`);
 	const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
 
 	const file = mediaPath(sha256, p.ext);
@@ -90,7 +93,18 @@ export function saveMeta(tx: Tx, postId: number, meta: SiteMeta | undefined) {
 }
 
 /** Save one site post. Same file from another site (same md5) is linked, not downloaded again. */
-export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'linked' | 'known'> {
+export async function ingest(src: SourceRow, p: SitePost): Promise<'new' | 'linked' | 'known' | 'skipped'> {
+	try {
+		return await save(src, p);
+	} catch (e) {
+		// One bad file must not stop the subscription: it would stop at this post again on every check.
+		if (!(e instanceof BadFile)) throw e;
+		console.error(`${new URL(src.baseUrl).host}: post ${p.id} skipped:`, e.message);
+		return 'skipped';
+	}
+}
+
+async function save(src: SourceRow, p: SitePost): Promise<'new' | 'linked' | 'known'> {
 	const known = db
 		.select({ id: post.id })
 		.from(post)

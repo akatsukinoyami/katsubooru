@@ -31,3 +31,18 @@ test('same file from two sites at the same time: one download, both posts linked
 		server.stop(true);
 	}
 });
+
+test('a file with the wrong md5 is skipped, not an error', async () => {
+	const server = Bun.serve({ port: 0, fetch: () => new Response('not the file') });
+	try {
+		const [site] = db.insert(source).values({ kind: 'gelbooru', name: 'ing3', baseUrl: 'https://i3' }).returning().all();
+		const res = await ingest(site, {
+			id: 7, md5: '0'.repeat(32), fileUrl: `http://localhost:${server.port}/f.jpg`, ext: 'jpg', width: 1, height: 1, size: 1,
+			rating: 'g', score: null, artistUrl: null, postedAt: null, parentId: null, tags: []
+		});
+		expect(res).toBe('skipped');
+		expect(db.select().from(post).where(eq(post.sourceId, site.id)).all()).toEqual([]);
+	} finally {
+		server.stop(true);
+	}
+});

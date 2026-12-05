@@ -9,3 +9,5 @@ export const ALIAS_PAIRS_PATH = join(DATA_DIR, 'alias-pairs.json');
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? '';
 export const CHECK_INTERVAL_HOURS = Number(process.env.CHECK_INTERVAL_HOURS ?? 24);
 export const USER_AGENT = 'KatsuBooru/0.1';
+// A broken file can make ffmpeg hang; it is killed after this.
+export const FFMPEG_TIMEOUT_MS = 2 * 60_000;

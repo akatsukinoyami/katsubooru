@@ -1,4 +1,5 @@
 // Perceptual hash (pHash): similar pictures get hashes with few different bits. See PLAN.md "Same picture".
+import { FFMPEG_TIMEOUT_MS } from './config';
 
 const N = 32; // the picture is shrunk to 32×32 gray pixels
 // cos((2x+1)·u·π / 2N) for the 8 lowest frequencies u.
@@ -39,7 +40,7 @@ export async function phashFile(file: string): Promise<string> {
 	// shortcut: one frame per video (the same frame logic as the thumbnail). Hash a few frames if videos get missed.
 	const p = Bun.spawn(
 		['ffmpeg', '-v', 'error', '-i', file, '-vf', `thumbnail,scale=${N}:${N},format=gray`, '-frames:v', '1', '-f', 'rawvideo', '-'],
-		{ stdout: 'pipe', stderr: 'pipe' }
+		{ stdout: 'pipe', stderr: 'pipe', timeout: FFMPEG_TIMEOUT_MS }
 	);
 	const px = new Uint8Array(await new Response(p.stdout).arrayBuffer());
 	if ((await p.exited) !== 0 || px.length !== N * N) throw new Error(`ffmpeg phash failed: ${await new Response(p.stderr).text()}`);
@@ -52,7 +53,7 @@ const CELL = 4; // pixels per block side, so both files are compared at 256×256
 async function rgbGrid(file: string) {
 	const p = Bun.spawn(
 		['ffmpeg', '-v', 'error', '-i', file, '-vf', `scale=${GRID * CELL}:${GRID * CELL},format=rgb24`, '-frames:v', '1', '-f', 'rawvideo', '-'],
-		{ stdout: 'pipe', stderr: 'pipe' }
+		{ stdout: 'pipe', stderr: 'pipe', timeout: FFMPEG_TIMEOUT_MS }
 	);
 	const px = new Uint8Array(await new Response(p.stdout).arrayBuffer());
 	if ((await p.exited) !== 0 || px.length !== (GRID * CELL) ** 2 * 3) throw new Error(`ffmpeg grid failed: ${await new Response(p.stderr).text()}`);
