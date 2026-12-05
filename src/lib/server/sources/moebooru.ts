@@ -71,7 +71,8 @@ export const moebooru: Adapter = {
 	async pools(src, postIds) {
 		// The posts tell their pools; then one request per pool for its pages in order.
 		const v2 = await get<V2>(src, '/post.json', {
-			tags: `id:${postIds.join(',')}`, limit: '1000', api_version: '2', include_pools: '1'
+			// konachan.com's Cloudflare blocks limit=1000 (403 page). One row per id is enough.
+			tags: `id:${postIds.join(',')}`, limit: String(postIds.length), api_version: '2', include_pools: '1'
 		});
 		const pools: SitePool[] = [];
 		for (const id of new Set((v2.pool_posts ?? []).map((pp) => pp.pool_id))) {
