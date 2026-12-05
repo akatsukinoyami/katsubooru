@@ -67,6 +67,8 @@ export function mapDapi(p: DapiPost, typeOf: (name: string) => string): SitePost
 async function readJson<T>(res: Response): Promise<T | null> {
 	const text = (await res.text()).trim();
 	if (!text) return null;
+	// A web page instead of data: site down, maintenance or a bot check. Its title says which.
+	if (text.startsWith('<')) throw new Error(`the site sent a web page, not data: "${text.match(/<title>([^<]*)/i)?.[1]?.trim() ?? text.slice(0, 80)}"`);
 	const v = JSON.parse(text);
 	if (typeof v === 'string') throw new Error(v);
 	return v as T;

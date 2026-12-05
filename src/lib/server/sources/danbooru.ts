@@ -7,6 +7,7 @@ type DanbooruPost = {
 	id: number;
 	md5?: string;
 	file_url?: string;
+	large_file_url?: string;
 	file_ext: string;
 	image_width: number;
 	image_height: number;
@@ -30,7 +31,7 @@ type DanbooruPost = {
 };
 
 // `only=` is needed to get commentary and notes in the same request.
-const ONLY = 'id,md5,file_url,file_ext,image_width,image_height,file_size,rating,score,source,pixiv_id,created_at,parent_id,'
+const ONLY = 'id,md5,file_url,large_file_url,file_ext,image_width,image_height,file_size,rating,score,source,pixiv_id,created_at,parent_id,'
 	+ 'tag_string_general,tag_string_artist,tag_string_character,tag_string_copyright,tag_string_meta,'
 	+ 'artist_commentary,notes';
 
@@ -40,11 +41,13 @@ export function mapDanbooru(p: DanbooruPost): SitePost | null {
 	// Banned or restricted posts come without file_url/md5.
 	if (!p.file_url || !p.md5) return null;
 	const c = p.artist_commentary;
+	// Ugoira (animation as a zip of frames): ffmpeg cannot read the zip; Danbooru also gives it as a webm.
+	const ugoira = p.file_ext === 'zip' && p.large_file_url?.endsWith('.webm');
 	return {
 		id: p.id,
 		md5: p.md5,
-		fileUrl: p.file_url,
-		ext: p.file_ext,
+		fileUrl: ugoira ? p.large_file_url! : p.file_url,
+		ext: ugoira ? 'webm' : p.file_ext,
 		width: p.image_width,
 		height: p.image_height,
 		size: p.file_size,

@@ -23,3 +23,8 @@ test('mapDanbooru: pixiv page link, commentary, active notes only', () => {
 	});
 	expect(mapDanbooru(base)!.artistUrl).toBe(base.source);
 });
+
+test('mapDanbooru: ugoira zip is taken as its webm', () => {
+	const p = mapDanbooru({ ...base, file_url: 'https://cdn/o.zip', file_ext: 'zip', large_file_url: 'https://cdn/s.webm' })!;
+	expect([p.fileUrl, p.ext]).toEqual(['https://cdn/s.webm', 'webm']);
+});
