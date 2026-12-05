@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { TAGGER_URL } from './config';
 import { db, schema } from './db';
-import { mediaPath, recountTags, thumbPath } from './ingest';
+import { mediaPath, recountTags } from './ingest';
 import type { Rating } from './db/schema';
 
 const { media, tag, autoTag } = schema;
@@ -14,11 +14,15 @@ const RATING: Record<string, Rating> = { general: 'g', sensitive: 's', questiona
 
 export type AutoTag = { name: string; type: 'general' | 'character'; score: number };
 
-/** Tags and rating the model sees. Videos send their thumbnail: an mp4 piped to ffmpeg often has its index at the end. */
+// Frames the tagger looks at in a video or GIF: about 5 s of model time on the Ryzen.
+const FRAMES = 8;
+
+/** Tags and rating the model sees. */
 export async function autoTags(m: { sha256: string; ext: string }): Promise<{ model: string; rating: Rating; tags: AutoTag[] }> {
-	const file = ['mp4', 'webm'].includes(m.ext) ? thumbPath(m.sha256) : mediaPath(m.sha256, m.ext);
+	const file = mediaPath(m.sha256, m.ext);
 	if (!existsSync(file)) throw new BadInput(`tagger: no file ${file}`);
-	const res = await fetch(`${TAGGER_URL}/tag`, { method: 'POST', body: Bun.file(file), signal: AbortSignal.timeout(120_000) });
+	const moving = ['mp4', 'webm', 'gif'].includes(m.ext);
+	const res = await fetch(`${TAGGER_URL}/tag${moving ? `?frames=${FRAMES}` : ''}`, { method: 'POST', body: Bun.file(file), signal: AbortSignal.timeout(10 * 60_000) });
 	const data = (await res.json()) as { model: string; tags?: { name: string; category: number; score: number }[]; error?: string };
 	if (!res.ok || !data.tags) throw new (res.status === 400 ? BadInput : Error)(`tagger: ${data.error ?? res.status}`);
 	const ratings = data.tags.filter((t) => t.category === 9).sort((a, b) => b.score - a.score);
