@@ -9,9 +9,14 @@ export const PAGE_SIZE = 60;
 
 // `m` = the media table alias the condition is about.
 export const hasAnyTag = (names: string[], m = 'm') => tagIn(withAliases(names), m);
-const tagIn = (names: string[], m: string) => sql`EXISTS (
+// Site tags or model tags.
+const tagIn = (names: string[], m: string) => {
+	const list = sql.join(names.map((n) => sql`${n}`), sql`, `);
+	return sql`(EXISTS (
 	SELECT 1 FROM post p JOIN post_tag pt ON pt.post_id = p.id JOIN tag t ON t.id = pt.tag_id
-	WHERE p.media_id = ${sql.raw(m)}.id AND t.name IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)}))`;
+	WHERE p.media_id = ${sql.raw(m)}.id AND t.name IN (${list})) OR EXISTS (
+	SELECT 1 FROM auto_tag a JOIN tag t ON t.id = a.tag_id WHERE a.media_id = ${sql.raw(m)}.id AND t.name IN (${list})))`;
+};
 
 // Site names are matched like tags: lower case, spaces as `_`.
 const onSite = (name: string, m: string) => sql`EXISTS (

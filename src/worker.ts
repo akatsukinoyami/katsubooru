@@ -14,6 +14,7 @@ import { parseQuery } from './lib/query';
 import { HttpError } from './lib/server/sources/http';
 import { ratingFilter, siteRatings } from './lib/rating';
 import { saveAliasPairs, siteTags } from './lib/server/aliases';
+import { tagMedia } from './lib/server/tagger';
 
 const { source, subscription, subState, log } = schema;
 const LOOP_MS = 60_000;
@@ -110,6 +111,7 @@ for (;;) {
 	markVariants();
 	await fetchMissingPages();
 	countSizes(due.length > 0);
+	await tagMedia();
 	db.run(sql`DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ${LOG_KEEP}`);
 	await Bun.sleep(LOOP_MS);
 }

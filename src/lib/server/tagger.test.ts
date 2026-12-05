@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { eq, sql } from 'drizzle-orm';
+import { parseQuery } from '../query';
+import { db, schema } from './db';
 import { mediaPath } from './ingest';
-import { autoTags } from './tagger';
+import { searchMedia } from './search';
+import { autoTags, tagMedia } from './tagger';
 
 test('tagger answer: cuts by type, rating from the best rating tag', async () => {
 	let got = 0;
@@ -22,6 +26,28 @@ test('tagger answer: cuts by type, rating from the best rating tag', async () =>
 		expect(got).toBe(3); // the file was sent
 		expect(r.rating).toBe('e');
 		expect(r.tags.map((t) => t.name)).toEqual(['cat_ears', 'sure_girl']);
+	} finally {
+		server.stop(true);
+	}
+});
+
+test('worker step: model tags are saved with model and score, found by search, counted', async () => {
+	const server = Bun.serve({ port: 18790, fetch: (req) => new URL(req.url).pathname === '/tag'
+		? Response.json({ model: 'test-model', tags: [{ name: 'model_only_tag', category: 0, score: 0.8 }] })
+		: Response.json({ model: 'test-model' }) });
+	try {
+		const sha256 = 'cd'.repeat(32);
+		mkdirSync(dirname(mediaPath(sha256, 'jpg')), { recursive: true });
+		writeFileSync(mediaPath(sha256, 'jpg'), 'pic');
+		db.update(schema.media).set({ taggedWith: '' }).where(sql`1`).run(); // only this media is to do
+		const [m] = db.insert(schema.media).values({ sha256, md5: 'cd'.repeat(16), ext: 'jpg', width: 1, height: 1, size: 3, rating: 'g' }).returning().all();
+		await tagMedia();
+		expect(db.select().from(schema.media).where(eq(schema.media.id, m.id)).get()!.taggedWith).toBe('test-model');
+		const t = db.select().from(schema.tag).where(eq(schema.tag.name, 'model_only_tag')).get()!;
+		expect(t.mediaCount).toBe(1);
+		expect(db.select().from(schema.autoTag).where(eq(schema.autoTag.mediaId, m.id)).all())
+			.toEqual([{ mediaId: m.id, tagId: t.id, model: 'test-model', score: 0.8 }]);
+		expect(searchMedia(parseQuery('model_only_tag'), true, 1).map((r) => r.id)).toEqual([m.id]);
 	} finally {
 		server.stop(true);
 	}

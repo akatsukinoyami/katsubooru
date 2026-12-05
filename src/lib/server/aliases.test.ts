@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { inArray } from 'drizzle-orm';
 import { db, schema } from './db';
 import { addAlias, aliasSuggestions, rejectSuggestion, saveAliasPairs, siteTags, withAliases } from './aliases';
 
@@ -21,7 +22,7 @@ test('aliases group names; tags stay; each site gets the name it uses', () => {
 	expect(withAliases(['nekomimi']).sort()).toEqual(['cat_ears', 'neko_ears', 'nekomimi']);
 	expect(withAliases(['neko_ears']).sort()).toEqual(['cat_ears', 'neko_ears', 'nekomimi']);
 	expect(withAliases(['dog'])).toEqual(['dog']);
-	expect(db.select().from(tag).all().length).toBe(2); // nothing deleted
+	expect(db.select().from(tag).where(inArray(tag.id, [a.id, b.id])).all().length).toBe(2); // nothing deleted
 	expect(siteTags(gel.id, 'nekomimi -nekomimi {nekomimi ~ x} rating:g')).toBe('cat_ears -cat_ears {cat_ears ~ x} rating:g');
 	expect(siteTags(dan.id, 'cat_ears')).toBe('nekomimi');
 	expect(() => addAlias('a', 'a')).toThrow();

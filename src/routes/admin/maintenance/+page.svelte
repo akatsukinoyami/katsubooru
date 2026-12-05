@@ -15,9 +15,11 @@
 	<p>Records with the file missing on disk: <b>{data.missing.length}</b> ({data.repairable.length} can be downloaded again).</p>
 	<p>Records with no post (their source was removed): <b>{data.orphans.length}</b>.</p>
 	<p>Waiting for the worker to download: <b>{data.queued}</b>.</p>
+	{#if data.tagger}<p>Waiting for the tagger model: <b>{data.untagged}</b>.</p>{/if}
 	<div class="mt-2 flex flex-wrap justify-end">
 		<button class="btn btn-danger" formaction="?/deleteOrphans" disabled={!data.orphans.length}><Icon name="delete" />Delete records without a post</button>
 		<button class="btn btn-danger" formaction="?/deleteMissing" disabled={!data.missing.length}><Icon name="delete" />Delete records without a file</button>
+		{#if data.tagger}<button class="btn" formaction="?/retag"><Icon name="autoTag" />Tag all again with the model</button>{/if}
 		<button class="btn" formaction="?/queueRepair" disabled={!data.repairable.length}><Icon name="download" />Download missing files again</button>
 	</div>
 </form>

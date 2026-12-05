@@ -39,10 +39,16 @@ export const load = ({ params, locals, cookies }) => {
 		? db.select({ x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
 			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map((n) => ({ ...n, body: noteText(n.body) }))
 		: [];
-	const tags = db.all<{ name: string; type: string; count: number }>(sql`
-		SELECT DISTINCT t.name, t.type, ${can(locals, 'media.unsafe') ? sql`t.media_count` : sql`t.safe_count`} AS count FROM tag t
-		JOIN post_tag pt ON pt.tag_id = t.id JOIN post p ON p.id = pt.post_id
-		WHERE p.media_id = ${media.id} ORDER BY t.type, t.name`);
+	// Where each tag comes from: the sites, or a model with its score.
+	const tags = db.all<{ name: string; type: string; count: number; sources: string; site: number }>(sql`
+		SELECT t.name, t.type, ${can(locals, 'media.unsafe') ? sql`t.media_count` : sql`t.safe_count`} AS count,
+			group_concat(x.src, ', ') AS sources, max(x.site) AS site
+		FROM (
+			SELECT DISTINCT pt.tag_id, s.name AS src, 1 AS site FROM post p JOIN post_tag pt ON pt.post_id = p.id JOIN source s ON s.id = p.source_id
+			WHERE p.media_id = ${media.id}
+			UNION ALL SELECT tag_id, model || ' ' || printf('%.2f', score), 0 FROM auto_tag WHERE media_id = ${media.id}
+		) x JOIN tag t ON t.id = x.tag_id
+		GROUP BY t.id ORDER BY t.type, t.name`);
 	const unsafe = can(locals, 'media.unsafe');
 	const blacklist = parseBlacklist(cookies.get(BLACKLIST_COOKIE));
 	const inSets = new Set<number | null>();

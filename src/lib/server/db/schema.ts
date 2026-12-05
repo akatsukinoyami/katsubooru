@@ -1,4 +1,4 @@
-import { sqliteTable, integer, text, primaryKey, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, integer, real, text, primaryKey, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
 
 // g = general (safe), s = sensitive, q = questionable, e = explicit. Order = strictness.
 export type Rating = 'g' | 's' | 'q' | 'e';
@@ -63,6 +63,8 @@ export const media = sqliteTable(
 		phash: text('phash'),
 		// Variant group: the id of the group's first media (its own id = shown in search). null = not checked yet (worker).
 		variantOf: integer('variant_of'),
+		// Tagger model that made this media's auto_tag rows. null = not yet (worker), '' = could not (bad file).
+		taggedWith: text('tagged_with'),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 	},
 	(t) => [index('media_md5').on(t.md5), index('media_rating').on(t.rating), index('media_variant_of').on(t.variantOf)]
@@ -130,6 +132,19 @@ export const postTag = sqliteTable(
 			.references(() => tag.id, { onDelete: 'cascade' })
 	},
 	(t) => [primaryKey({ columns: [t.postId, t.tagId] }), index('post_tag_tag').on(t.tagId)]
+);
+
+// Tags a tagger model sees in a media, with its score. Site tags are in post_tag (their site = the post's source).
+// Only tags above the cut (tagger.ts) are kept. Search and tag counts use both tables.
+export const autoTag = sqliteTable(
+	'auto_tag',
+	{
+		mediaId: integer('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+		tagId: integer('tag_id').notNull().references(() => tag.id, { onDelete: 'cascade' }),
+		model: text('model').notNull(),
+		score: real('score').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.mediaId, t.tagId] }), index('auto_tag_tag').on(t.tagId)]
 );
 
 // Translation boxes on the image. x/y/width/height are in pixels of the full image.

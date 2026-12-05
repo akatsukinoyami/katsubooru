@@ -60,11 +60,12 @@
 		</div>
 		<ul class="mb-4 text-sm">
 			{#each data.tags as t (t.name)}
-				<li class={t.type}><a href="/?q={encodeURIComponent(t.name)}">{t.name}</a> <span class="text-xs text-zinc-500">{t.count}</span></li>
+				<li class={t.type} title={t.sources}><a href="/?q={encodeURIComponent(t.name)}" class:italic={!t.site}>{t.name}</a> <span class="text-xs text-zinc-500">{t.count}</span></li>
 			{/each}
 		</ul>
+		{#if data.tags.some((t) => !t.site)}<p class="-mt-3 mb-4 text-xs text-zinc-500">Italic = only the model sees it. Hover a tag for its sources.</p>{/if}
 		{#if form?.suggested}
-			{@const have = new Set(data.tags.map((t) => t.name))}
+			{@const have = new Set(data.tags.filter((t) => t.site).map((t) => t.name))}
 			<h2>Model sees</h2>
 			<p class="mb-1 text-xs text-zinc-400">Rating: {RATING_LABEL[form.suggested.rating]}. Grey = the sites have it too.</p>
 			<ul class="mb-4 text-sm">
