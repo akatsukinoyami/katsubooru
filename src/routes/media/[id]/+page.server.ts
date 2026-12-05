@@ -7,6 +7,8 @@ import { ADAPTERS } from '#lib/server/sources/index.ts';
 import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts';
 import { BLACKLIST_COOKIE, parseBlacklist } from '#lib/query.ts';
 import { noteText } from '#lib/text.ts';
+import { TAGGER_URL } from '#lib/server/config.ts';
+import { autoTags } from '#lib/server/tagger.ts';
 
 const { post, source, note } = schema;
 
@@ -60,7 +62,8 @@ export const load = ({ params, locals, cookies }) => {
 	return {
 		media, sources, tags, commentary, notes, sets,
 		variants: keep(variants, media.id, inSets),
-		canFetch: can(locals, 'admin.subscriptions')
+		canFetch: can(locals, 'admin.subscriptions'),
+		canSuggest: !!TAGGER_URL && can(locals, 'admin.subscriptions')
 	};
 };
 
@@ -71,6 +74,15 @@ function keep(ids: number[], self: number, inSets: Set<number | null>) {
 }
 
 export const actions = {
+	// What the tagger model sees in this picture. Shown next to the site tags; nothing is saved.
+	suggest: async ({ params, locals }) => {
+		if (!TAGGER_URL || !can(locals, 'admin.subscriptions')) error(403, 'Forbidden');
+		try {
+			return { suggested: await autoTags(viewableMedia(params.id, locals)) };
+		} catch (e) {
+			return fail(502, { tagError: e instanceof Error ? e.message : String(e) });
+		}
+	},
 	// The whole variant group (every rating, no blacklist) becomes one set, in the list order.
 	makeSet: async ({ params, locals, request }) => {
 		if (!can(locals, 'admin.subscriptions')) error(403, 'Forbidden');

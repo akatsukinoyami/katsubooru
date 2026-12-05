@@ -4,9 +4,11 @@
 	import { linkParts } from '#lib/text.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
 	import { goto } from '$app/navigation';
+	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
 	let naming = $state(false);
+	let suggesting = $state(false);
 	const m = $derived(data.media);
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	let showNotes = $state(true);
@@ -48,12 +50,30 @@
 
 <div class="flex flex-col-reverse gap-6 md:flex-row">
 	<aside class="shrink-0 md:w-64">
-		<h2>Tags</h2>
+		<div class="flex items-center justify-between">
+			<h2>Tags</h2>
+			{#if data.canSuggest && !form?.suggested}
+				<form method="POST" action="?/suggest" use:enhance={() => { suggesting = true; return async ({ update }) => { await update({ reset: false }); suggesting = false; }; }}>
+					<button class="btn btn-ghost btn-sm" disabled={suggesting} title="Ask the tagger model (nothing is saved)" aria-label="Suggest tags with the tagger model"><Icon name="autoTag" /></button>
+				</form>
+			{/if}
+		</div>
 		<ul class="mb-4 text-sm">
 			{#each data.tags as t (t.name)}
 				<li class={t.type}><a href="/?q={encodeURIComponent(t.name)}">{t.name}</a> <span class="text-xs text-zinc-500">{t.count}</span></li>
 			{/each}
 		</ul>
+		{#if form?.suggested}
+			{@const have = new Set(data.tags.map((t) => t.name))}
+			<h2>Model sees</h2>
+			<p class="mb-1 text-xs text-zinc-400">Rating: {RATING_LABEL[form.suggested.rating]}. Grey = the sites have it too.</p>
+			<ul class="mb-4 text-sm">
+				{#each form.suggested.tags as t (t.name)}
+					<li class={have.has(t.name) ? 'text-zinc-500' : t.type}>{t.name} <span class="text-xs text-zinc-500">{t.score.toFixed(2)}</span></li>
+				{/each}
+			</ul>
+		{/if}
+		{#if form?.tagError}<p role="alert" class="mb-4 text-sm text-red-400">{form.tagError}</p>{/if}
 		<h2>Info</h2>
 		<p class="mb-4 text-sm">{m.width}×{m.height}, {m.ext}, {(m.size / 1024 / 1024).toFixed(1)} MB<br />Rating: {RATING_LABEL[m.rating]}</p>
 		<h2>Sources</h2>

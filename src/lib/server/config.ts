@@ -11,3 +11,5 @@ export const CHECK_INTERVAL_HOURS = Number(process.env.CHECK_INTERVAL_HOURS ?? 2
 export const USER_AGENT = 'KatsuBooru/0.1';
 // A broken file can make ffmpeg hang; it is killed after this.
 export const FFMPEG_TIMEOUT_MS = 2 * 60_000;
+// Tagger service (tagger/ folder), e.g. http://192.168.1.20:8790. Empty = no automatic tags.
+export const TAGGER_URL = (process.env.TAGGER_URL ?? '').replace(/\/$/, '');

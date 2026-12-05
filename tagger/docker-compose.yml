@@ -1,0 +1,7 @@
+# Tagger service, for the machine that runs it (not the NAS). No password: keep the port inside your home network.
+services:
+  tagger:
+    build: .
+    ports: ['8790:8790']
+    volumes: ['./models:/models']
+    restart: unless-stopped
