@@ -147,7 +147,7 @@ async function save(src: SourceRow, p: SitePost): Promise<'new' | 'linked' | 'kn
 		if (ids.length) tx.insert(postTag).values(ids.map((tagId) => ({ postId: row.id, tagId }))).run();
 		const was = existing?.rating ?? (shared && tx.select({ rating: media.rating }).from(media).where(eq(media.id, mediaId)).get()?.rating);
 		if (was && was !== strictest(was, p.rating)) tx.update(media).set({ rating: strictest(was, p.rating) }).where(eq(media.id, mediaId)).run();
-	});
+	}, { behavior: 'immediate' });
 	return existing || shared ? 'linked' : 'new';
 }
 

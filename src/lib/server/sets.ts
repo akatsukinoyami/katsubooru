@@ -85,7 +85,7 @@ export async function mergeNearDuplicate(m: MediaRow) {
 			tx.update(post).set({ mediaId: keep.id }).where(eq(post.mediaId, drop.id)).run();
 			tx.update(media).set({ rating: strictest(keep.rating, drop.rating) }).where(eq(media.id, keep.id)).run();
 			tx.delete(media).where(eq(media.id, drop.id)).run();
-		});
+		}, { behavior: 'immediate' });
 		rmSync(mediaPath(drop.sha256, drop.ext), { force: true });
 		rmSync(thumbPath(drop.sha256), { force: true });
 		recountTags(sql`${keep.id}`);
@@ -158,7 +158,7 @@ export async function syncPools() {
 			db.transaction((tx) => {
 				for (const p of pools) savePool(tx, src, p, md5);
 				tx.update(post).set({ poolsAt: new Date() }).where(inArray(post.id, rows.map((r) => r.id))).run();
-			});
+			}, { behavior: 'immediate' });
 			console.log(`[${src.name}] pools: ${rows.length} posts, ${pools.length} pools`);
 		} catch (e) {
 			console.error(`[${src.name}] pools:`, e);
@@ -187,7 +187,7 @@ export function makeSet(title: string, mediaIds: number[]) {
 		tx.insert(setPage).values(pages.map((p, position) => ({ setSourceId: ss.id, position, sourcePostId: p.sid, md5: p.md5 }))).run();
 		regroup(tx, mediaIds);
 		return set.id;
-	});
+	}, { behavior: 'immediate' });
 }
 
 /** Undo makeSet: the hand-made pool goes; the set too when no site pool is left. Its media become variants again. */
@@ -197,7 +197,7 @@ export function unmakeSet(setId: number) {
 		tx.delete(setSource).where(and(eq(setSource.setId, setId), sql`${setSource.sourceSetId} < 0`)).run();
 		if (!tx.select().from(setSource).where(eq(setSource.setId, setId)).get()) tx.delete(imageSet).where(eq(imageSet.id, setId)).run();
 		if (ids.length) regroup(tx, ids);
-	});
+	}, { behavior: 'immediate' });
 }
 
 /** Worker step: download the missing pages of sets where the button was pressed. */

@@ -70,7 +70,7 @@ export const actions = {
 			tx.update(subscription).set({ query, bytes: null }).where(eq(subscription.id, id)).run();
 			tx.update(subState).set({ maxSeenId: 0, lastCheckAt: null, enabled: sql`enabled OR last_error IS NOT NULL`, lastError: null })
 				.where(eq(subState.subscriptionId, id)).run();
-		});
+		}, { behavior: 'immediate' });
 		return { warning: o.warning };
 	},
 	// Same star again = clear it.

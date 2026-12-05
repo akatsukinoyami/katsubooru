@@ -16,7 +16,7 @@ export function addAlias(rawName: string, rawTarget: string) {
 	db.transaction((tx) => {
 		tx.update(tagAlias).set({ target }).where(eq(tagAlias.target, name)).run(); // name's own aliases follow it
 		tx.insert(tagAlias).values({ name, target }).onConflictDoUpdate({ target: tagAlias.name, set: { target } }).run();
-	});
+	}, { behavior: 'immediate' });
 }
 
 /** The names plus every name in their alias groups. */

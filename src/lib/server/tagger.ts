@@ -149,5 +149,5 @@ export function saveAutoTags(mediaId: number, by: string, tags: AutoTag[]) {
 		}
 		tx.update(media).set({ taggedWith: by }).where(eq(media.id, mediaId)).run();
 		return old;
-	});
+	}, { behavior: 'immediate' });
 }

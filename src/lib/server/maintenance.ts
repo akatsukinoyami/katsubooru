@@ -80,7 +80,7 @@ export async function backfillMeta() {
 					else tx.update(post).set({ metaAt: new Date() }).where(eq(post.id, r.id)).run();
 					if (p) tx.update(post).set({ artistUrl: p.artistUrl ?? undefined, parentId: p.parentId }).where(eq(post.id, r.id)).run();
 				}
-			});
+			}, { behavior: 'immediate' });
 			console.log(`[${src.name}] meta backfill: ${rows.length} posts`);
 		} catch (e) {
 			console.error(`[${src.name}] meta backfill:`, e);
