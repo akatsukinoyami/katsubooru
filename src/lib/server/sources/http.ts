@@ -34,11 +34,27 @@ export async function politeFetch(
 			continue;
 		}
 		if (!res.ok) {
-			// Keep the site's own reason (Danbooru: {"message": "You cannot search for more than 2 tags…"}).
-			const msg = await res.text().then((t) => JSON.parse(t).message as unknown, () => undefined);
+			// Keep the site's own reason (Danbooru: {"message": "You cannot search for more than 2 tags…"}),
+			// or the title of a web page (a bot check: "Just a moment...").
+			const text = await res.text().catch(() => '');
+			const msg = text.trim().startsWith('<') ? pageTitle(text) : (() => { try { return JSON.parse(text).message as unknown; } catch { return undefined; } })();
 			const why = typeof msg === 'string' ? `: ${msg.slice(0, 200)}` : '';
 			throw new HttpError(`${res.status} ${res.statusText} for ${new URL(url).pathname}${why}`, res.status);
 		}
 		return res;
 	}
+}
+
+const pageTitle = (html: string) => `web page "${html.match(/<title>([^<]*)/i)?.[1]?.trim() ?? html.trim().slice(0, 80)}"`;
+
+/**
+ * JSON body; null when empty. Dapi errors come as a 200 with a JSON string ("Missing authentication…"): thrown.
+ * A web page instead of data (site down, maintenance, bot check) throws with its title. */
+export async function readJson<T>(res: Response): Promise<T | null> {
+	const text = (await res.text()).trim();
+	if (!text) return null;
+	if (text.startsWith('<')) throw new Error(`the site sent a ${pageTitle(text)}, not data`);
+	const v = JSON.parse(text);
+	if (typeof v === 'string') throw new Error(v);
+	return v as T;
 }

@@ -44,9 +44,10 @@ async function frames(file: string) {
 	for (const at of len ? Array.from({ length: FRAMES }, (_, i) => (len * (i + 0.5)) / FRAMES) : [0]) {
 		// One at a time: the NAS CPU is weak. No key frame after that time (short video): decode up to it instead.
 		const png = (await frameAt(file, at, true)) ?? (await frameAt(file, at, false));
-		if (!png) throw new BadInput(`ffmpeg: no frame at ${at} s`);
-		out.push(png);
+		// The duration can be longer than the last frame: skip a time with no frame.
+		if (png) out.push(png);
 	}
+	if (!out.length) throw new BadInput('ffmpeg: no frame');
 	return out;
 }
 
