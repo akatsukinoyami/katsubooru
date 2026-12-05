@@ -21,6 +21,8 @@ export const subscription = sqliteTable('subscription', {
 	enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
 	// The user's own score of this query (0 = none, 1–5 stars). Sorts the admin list; the worker checks more stars first.
 	stars: integer('stars').notNull().default(0),
+	// Bytes of our media this query finds (the worker counts it). A picture two queries find counts in both. null = not counted yet.
+	bytes: integer('bytes'),
 	createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 });
 

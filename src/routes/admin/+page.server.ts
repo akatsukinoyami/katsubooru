@@ -24,8 +24,8 @@ export const load = ({ url }) => {
 			ss.last_check_at AS lastCheckAt, ss.last_error AS lastError
 		FROM sub_state ss JOIN source s ON s.id = ss.source_id ORDER BY s.name`),
 	// db.get on raw SQL returns a value array, so take the first row of db.all.
-	totals: db.all<{ media: number; posts: number; tags: number }>(sql`
-		SELECT (SELECT count(*) FROM media) AS media, (SELECT count(*) FROM post) AS posts, (SELECT count(*) FROM tag) AS tags`)[0]
+	totals: db.all<{ media: number; posts: number; tags: number; bytes: number }>(sql`
+		SELECT (SELECT count(*) FROM media) AS media, (SELECT coalesce(sum(size), 0) FROM media) AS bytes, (SELECT count(*) FROM post) AS posts, (SELECT count(*) FROM tag) AS tags`)[0]
 	};
 };
 
@@ -67,7 +67,7 @@ export const actions = {
 		const o = overlap(query, id);
 		if (o.error) return fail(400, { error: o.error });
 		db.transaction((tx) => {
-			tx.update(subscription).set({ query }).where(eq(subscription.id, id)).run();
+			tx.update(subscription).set({ query, bytes: null }).where(eq(subscription.id, id)).run();
 			tx.update(subState).set({ maxSeenId: 0, lastCheckAt: null, enabled: sql`enabled OR last_error IS NOT NULL`, lastError: null })
 				.where(eq(subState.subscriptionId, id)).run();
 		});

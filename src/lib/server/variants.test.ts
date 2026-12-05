@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { eq, inArray } from 'drizzle-orm';
 import { parseQuery } from '../query';
 import { db, schema } from './db';
-import { searchMedia } from './search';
+import { querySize, searchMedia } from './search';
 import { makeSet, markVariants, setItems, unmakeSet, variantsOf } from './sets';
 
 const { source, media, post, tag, postTag, imageSet, setSource, setPage } = schema;
@@ -40,6 +40,7 @@ test('search shows one picture per variant group and per comic', () => {
 	const ids = (q: string) => searchMedia(parseQuery(q), true, 1).map((r) => r.id).sort((x, y) => x - y);
 	expect(ids('v_common')).toEqual([a, c, p1]);
 	expect(ids('v_only_b')).toEqual([b]); // its group's first media is not in the results: shown
+	expect(querySize(parseQuery('v_common'))).toBeGreaterThan(ids('v_common').length); // variants hidden in search still count
 	db.delete(media).where(eq(media.id, a)).run();
 	expect(ids('v_common')).toEqual([b, c, d, p1]); // first media gone: the variant shows again
 });

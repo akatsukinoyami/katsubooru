@@ -3,6 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 
 	let { data, form } = $props();
+	const size = (b: number | null) => (b == null ? '…' : b < 1024 ** 3 ? `${(b / 1024 ** 2).toFixed(0)} MB` : `${(b / 1024 ** 3).toFixed(1)} GB`);
 	const fmt = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : 'pending');
 	let editing = $state<number | null>(null);
 	// Keep the sort in the action URL: a form post without JS reloads the page from this URL.
@@ -16,7 +17,7 @@
 	<a href="/admin/maintenance" class="btn btn-ghost"><Icon name="maintenance" />Maintenance</a>
 	<a href="/admin/log" class="btn btn-ghost"><Icon name="log" />Log</a>
 	<span class="flex-1"></span>
-	<span class="text-sm text-zinc-400">{data.totals?.media} media · {data.totals?.posts} posts · {data.totals?.tags} tags</span>
+	<span class="text-sm text-zinc-400">{data.totals?.media} media · {data.totals?.posts} posts · {data.totals?.tags} tags · {size(data.totals?.bytes ?? 0)}</span>
 </div>
 
 <h2>Subscriptions</h2>
@@ -32,6 +33,7 @@
 		<th class="sm:min-w-80"><a href="?sort=name" class={data.sort === 'name' ? 'text-zinc-100' : 'text-zinc-400'}>Query{data.sort === 'name' ? ' ↑' : ''}</a></th>
 		<th><a href="?sort=stars" class={data.sort === 'stars' ? 'text-zinc-100' : 'text-zinc-400'}>Stars{data.sort === 'stars' ? ' ↓' : ''}</a></th>
 		<th><a href="?sort=date" class={data.sort === 'date' ? 'text-zinc-100' : 'text-zinc-400'}>Added{data.sort === 'date' ? ' ↓' : ''}</a></th>
+		<th title="Size of the pictures this query finds. A picture two queries find counts in both.">Size ({size(data.totals?.bytes ?? 0)} all)</th>
 		<th class="wide">Sources</th><th></th>
 	</tr></thead>
 	<tbody>
@@ -66,6 +68,7 @@
 					</form>
 				</td>
 				<td data-label="Added" class="text-zinc-400">{s.createdAt.toLocaleDateString()}</td>
+				<td data-label="Size" class="text-zinc-400" title={s.bytes == null ? 'Counted by the worker soon' : undefined}>{size(s.bytes)}</td>
 				<td class="wide" data-label="Sources"><div class="relative flex flex-wrap gap-1">
 					{#each data.states.filter((x) => x.subscriptionId === s.id) as st (st.source)}
 						{@const state = !st.enabled ? 'off' : st.lastError ? 'error' : st.lastCheckAt ? 'ok' : 'pending'}

@@ -9,6 +9,8 @@ import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
 import { fetchMissingPages, hashMedia, markVariants, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
+import { querySize } from './lib/server/search';
+import { parseQuery } from './lib/query';
 import { HttpError } from './lib/server/sources/http';
 import { ratingFilter, siteRatings } from './lib/rating';
 import { saveAliasPairs, siteTags } from './lib/server/aliases';
@@ -83,6 +85,13 @@ async function check({ sub, src, state }: ReturnType<typeof dueChecks>[number]) 
 	console.log(`[${src.name}] "${sub.query}": ${JSON.stringify(stats)}, max id ${after}`);
 }
 
+/** Size of each subscription. After new downloads, else only the ones not counted yet (new or edited). */
+function countSizes(all: boolean) {
+	const subs = db.select({ id: subscription.id, query: subscription.query }).from(subscription)
+		.where(all ? undefined : isNull(subscription.bytes)).all();
+	for (const s of subs) db.update(subscription).set({ bytes: querySize(parseQuery(s.query)) }).where(eq(subscription.id, s.id)).run();
+}
+
 console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
 for (;;) {
 	ensureStates();
@@ -100,6 +109,7 @@ for (;;) {
 	await syncPools();
 	markVariants();
 	await fetchMissingPages();
+	countSizes(due.length > 0);
 	db.run(sql`DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ${LOG_KEEP}`);
 	await Bun.sleep(LOOP_MS);
 }

@@ -24,17 +24,23 @@ export type MediaRow = { id: number; sha256: string; ext: string; rating: Rating
  * `unsafe = false` forces general-only. This is the server-side safe filter, keep it here.
  * A variant is hidden when the first media of its group is in the same results (it is on that media's page).
  */
+function matchSql(q: ParsedQuery, unsafe: boolean, m: string) {
+	const a = sql.raw(m), where: SQL[] = [sql`1 = 1`];
+	if (!unsafe) where.push(sql`${a}.rating = 'g'`);
+	if (q.rating) where.push(sql`${a}.rating = ${q.rating}`);
+	for (const g of q.groups) where.push(hasAnyTag(g, m));
+	if (q.exclude.length) where.push(sql`NOT ${hasAnyTag(q.exclude, m)}`);
+	for (const s of q.sources) where.push(onSite(s, m));
+	for (const s of q.notSources) where.push(sql`NOT ${onSite(s, m)}`);
+	return sql.join(where, sql` AND `);
+}
+
+/** Bytes of all media this query finds (variants too: they are files on disk). */
+export const querySize = (q: ParsedQuery) =>
+	db.all<{ n: number }>(sql`SELECT coalesce(sum(m.size), 0) AS n FROM media m WHERE ${matchSql(q, true, 'm')}`)[0].n;
+
 export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number): MediaRow[] {
-	const matches = (m: string) => {
-		const a = sql.raw(m), where: SQL[] = [sql`1 = 1`];
-		if (!unsafe) where.push(sql`${a}.rating = 'g'`);
-		if (q.rating) where.push(sql`${a}.rating = ${q.rating}`);
-		for (const g of q.groups) where.push(hasAnyTag(g, m));
-		if (q.exclude.length) where.push(sql`NOT ${hasAnyTag(q.exclude, m)}`);
-		for (const s of q.sources) where.push(onSite(s, m));
-		for (const s of q.notSources) where.push(sql`NOT ${onSite(s, m)}`);
-		return sql.join(where, sql` AND `);
-	};
+	const matches = (m: string) => matchSql(q, unsafe, m);
 	// Kind for the thumbnail border, only for the rows of this page. Variants: only ones this viewer may see.
 	// shortcut: the blacklist is not applied to variants, so a frame can point at a hidden variant.
 	return db.all<MediaRow>(sql`
