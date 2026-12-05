@@ -29,3 +29,7 @@ export function frameClass(mode: FrameMode, m: { rating: string; kind: MediaKind
 	const key = mode === 'rating' ? m.rating : m.kind;
 	return FRAMES[mode].find((f) => f.key === key)?.cls ?? 'border-transparent';
 }
+
+/** Hover text of a thumbnail: id, rating and type. */
+export const frameTitle = (m: { id: number; rating: string; kind: MediaKind }) =>
+	[`#${m.id}`, ...[FRAMES.rating.find((f) => f.key === m.rating), FRAMES.type.find((f) => f.key === m.kind)].map((f) => f?.label)].join(' · ');
