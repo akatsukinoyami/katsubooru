@@ -38,8 +38,8 @@ class BadInput extends Error {}
 const BUDGET_MS = 10 * 60_000;
 
 /**
- * Worker step: model tags for media not tagged by the current model yet. Stops after BUDGET_MS, so downloads go on;
- * the next loop goes on from there. The tagger is down: try again next loop. Ratings stay from the sites.
+ * Worker loop: model tags for media not tagged by the current model yet. Stops after BUDGET_MS, so tag counts
+ * get updated now and then; the next run goes on from there. The tagger is down: try again next loop. Ratings stay from the sites.
  */
 export async function tagMedia() {
 	if (!TAGGER_URL) return;

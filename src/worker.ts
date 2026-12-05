@@ -94,6 +94,13 @@ function countSizes(all: boolean) {
 }
 
 console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
+// Own loop: the tagger mostly waits for the tagger server, so downloads go on at the same time.
+void (async () => {
+	for (;;) {
+		await tagMedia().catch((e) => console.error('tagger:', e));
+		await Bun.sleep(LOOP_MS);
+	}
+})();
 for (;;) {
 	ensureStates();
 	const due = dueChecks();
@@ -111,7 +118,6 @@ for (;;) {
 	markVariants();
 	await fetchMissingPages();
 	countSizes(due.length > 0);
-	await tagMedia();
 	db.run(sql`DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ${LOG_KEEP}`);
 	await Bun.sleep(LOOP_MS);
 }
