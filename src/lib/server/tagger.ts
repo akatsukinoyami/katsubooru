@@ -42,14 +42,21 @@ async function frames(file: string) {
 	const len = Number(await new Response(probe.stdout).text()) || 0;
 	const out: Blob[] = [];
 	for (const at of len ? Array.from({ length: FRAMES }, (_, i) => (len * (i + 0.5)) / FRAMES) : [0]) {
-		// -ss before -i: a fast seek, only a few frames are decoded. One at a time: the NAS CPU is weak.
-		const p = Bun.spawn(['ffmpeg', '-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1',
-			'-vf', 'scale=448:448:force_original_aspect_ratio=decrease', '-f', 'image2pipe', '-c:v', 'png', '-'], { stdout: 'pipe', stderr: 'pipe', timeout: FFMPEG_TIMEOUT_MS });
-		const png = new Uint8Array(await new Response(p.stdout).arrayBuffer());
-		if ((await p.exited) !== 0 || !png.length) throw new BadInput(`ffmpeg: ${await new Response(p.stderr).text()}`);
-		out.push(new Blob([png]));
+		// One at a time: the NAS CPU is weak. No key frame after that time (short video): decode up to it instead.
+		const png = (await frameAt(file, at, true)) ?? (await frameAt(file, at, false));
+		if (!png) throw new BadInput(`ffmpeg: no frame at ${at} s`);
+		out.push(png);
 	}
 	return out;
+}
+
+/** -ss before -i: a fast seek. keyOnly: decode only a key frame, not all frames up to the exact time. */
+async function frameAt(file: string, at: number, keyOnly: boolean) {
+	const p = Bun.spawn(['ffmpeg', '-v', 'error', ...(keyOnly ? ['-skip_frame', 'nokey'] : []), '-ss', String(at), '-i', file, '-frames:v', '1',
+		'-vf', 'scale=448:448:force_original_aspect_ratio=decrease', '-f', 'image2pipe', '-c:v', 'png', '-'], { stdout: 'pipe', stderr: 'pipe', timeout: FFMPEG_TIMEOUT_MS });
+	const png = new Uint8Array(await new Response(p.stdout).arrayBuffer());
+	if ((await p.exited) !== 0) throw new BadInput(`ffmpeg: ${await new Response(p.stderr).text()}`);
+	return png.length ? new Blob([png]) : undefined;
 }
 
 /**

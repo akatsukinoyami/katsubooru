@@ -64,7 +64,7 @@
 			{/each}
 		</ul>
 		{#if data.tags.some((t) => !t.site)}<p class="-mt-3 mb-4 text-xs text-zinc-500">Italic = only the model sees it. Hover a tag for its sources.</p>{/if}
-		{#if form?.tagError}<p role="alert" class="mb-4 text-sm text-red-400">{form.tagError}</p>{/if}
+		{#if form?.retagging}<p role="status" class="mb-4 text-sm text-zinc-400">The model is tagging this. Reload the page in a minute.</p>{/if}
 		<h2>Info</h2>
 		<p class="mb-4 text-sm">{m.width}×{m.height}, {m.ext}, {(m.size / 1024 / 1024).toFixed(1)} MB<br />Rating: {RATING_LABEL[m.rating]}</p>
 		<h2>Sources</h2>

@@ -81,13 +81,13 @@ function keep(ids: number[], self: number, inSets: Set<number | null>) {
 
 export const actions = {
 	// Model tags for this media again, now (e.g. the file was fixed). Saved like the worker does.
-	retag: async ({ params, locals }) => {
+	// Not awaited: a big video on the NAS takes minutes, and browsers give up on a request after ~60 s.
+	// shortcut: the page does not learn when it is done (reload); SSE could tell it.
+	retag: ({ params, locals }) => {
 		if (!TAGGER_URL || !can(locals, 'admin.subscriptions')) error(403, 'Forbidden');
-		try {
-			await retagMedia(viewableMedia(params.id, locals));
-		} catch (e) {
-			return fail(502, { tagError: e instanceof Error ? e.message : String(e) });
-		}
+		const m = viewableMedia(params.id, locals);
+		retagMedia(m).then(() => console.log(`retag media ${m.id}: done`), (e) => console.error(`retag media ${m.id}:`, e));
+		return { retagging: true };
 	},
 	// The whole variant group (every rating, no blacklist) becomes one set, in the list order.
 	makeSet: async ({ params, locals, request }) => {
