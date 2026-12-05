@@ -8,7 +8,7 @@ import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts'
 import { BLACKLIST_COOKIE, parseBlacklist } from '#lib/query.ts';
 import { noteText } from '#lib/text.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
-import { autoTags } from '#lib/server/tagger.ts';
+import { retagMedia } from '#lib/server/tagger.ts';
 
 const { post, source, note } = schema;
 
@@ -80,11 +80,11 @@ function keep(ids: number[], self: number, inSets: Set<number | null>) {
 }
 
 export const actions = {
-	// What the tagger model sees in this picture. Shown next to the site tags; nothing is saved.
-	suggest: async ({ params, locals }) => {
+	// Model tags for this media again, now (e.g. the file was fixed). Saved like the worker does.
+	retag: async ({ params, locals }) => {
 		if (!TAGGER_URL || !can(locals, 'admin.subscriptions')) error(403, 'Forbidden');
 		try {
-			return { suggested: await autoTags(viewableMedia(params.id, locals)) };
+			await retagMedia(viewableMedia(params.id, locals));
 		} catch (e) {
 			return fail(502, { tagError: e instanceof Error ? e.message : String(e) });
 		}

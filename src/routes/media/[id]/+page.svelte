@@ -52,9 +52,9 @@
 	<aside class="shrink-0 md:w-64">
 		<div class="flex items-center justify-between">
 			<h2>Tags</h2>
-			{#if data.canSuggest && !form?.suggested}
-				<form method="POST" action="?/suggest" use:enhance={() => { suggesting = true; return async ({ update }) => { await update({ reset: false }); suggesting = false; }; }}>
-					<button class="btn btn-ghost btn-sm" disabled={suggesting} title="Ask the tagger model (nothing is saved)" aria-label="Suggest tags with the tagger model"><Icon name="autoTag" /></button>
+			{#if data.canSuggest}
+				<form method="POST" action="?/retag" use:enhance={() => { suggesting = true; return async ({ update }) => { await update({ reset: false }); suggesting = false; }; }}>
+					<button class="btn btn-ghost btn-sm" disabled={suggesting} title="Tag again with the model" aria-label="Tag again with the model"><Icon name="autoTag" /></button>
 				</form>
 			{/if}
 		</div>
@@ -64,16 +64,6 @@
 			{/each}
 		</ul>
 		{#if data.tags.some((t) => !t.site)}<p class="-mt-3 mb-4 text-xs text-zinc-500">Italic = only the model sees it. Hover a tag for its sources.</p>{/if}
-		{#if form?.suggested}
-			{@const have = new Set(data.tags.filter((t) => t.site).map((t) => t.name))}
-			<h2>Model sees</h2>
-			<p class="mb-1 text-xs text-zinc-400">Rating: {RATING_LABEL[form.suggested.rating]}. Grey = the sites have it too.</p>
-			<ul class="mb-4 text-sm">
-				{#each form.suggested.tags as t (t.name)}
-					<li class={have.has(t.name) ? 'text-zinc-500' : t.type}>{t.name} <span class="text-xs text-zinc-500">{t.score.toFixed(2)}</span></li>
-				{/each}
-			</ul>
-		{/if}
 		{#if form?.tagError}<p role="alert" class="mb-4 text-sm text-red-400">{form.tagError}</p>{/if}
 		<h2>Info</h2>
 		<p class="mb-4 text-sm">{m.width}×{m.height}, {m.ext}, {(m.size / 1024 / 1024).toFixed(1)} MB<br />Rating: {RATING_LABEL[m.rating]}</p>

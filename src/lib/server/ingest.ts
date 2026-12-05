@@ -156,17 +156,21 @@ async function save(src: SourceRow, p: SitePost): Promise<'new' | 'linked' | 'kn
 export const mediaSince = (postId: number) => sql`SELECT media_id FROM post WHERE id > ${postId}`;
 export const lastPostId = () => db.all<{ n: number | null }>(sql`SELECT max(id) AS n FROM post`)[0].n ?? 0;
 
-/** Recount tags of the given media (an SQL list or subquery of media ids), or of all media. A full recount takes seconds at 100k+ media. */
 // Media with tag.id, from the sites (post_tag) or a model (auto_tag).
 const tagMedia = sql`SELECT p.media_id FROM post_tag pt JOIN post p ON p.id = pt.post_id WHERE pt.tag_id = tag.id
 	UNION SELECT media_id FROM auto_tag WHERE tag_id = tag.id`;
 
-export function recountTags(mediaIds?: SQL) {
+/**
+ * Recount tags of the given media (an SQL list or subquery of media ids) plus tagIds (e.g. tags a media just lost),
+ * or of all media. A full recount takes seconds at 100k+ media.
+ */
+export function recountTags(mediaIds?: SQL, tagIds: number[] = []) {
 	db.run(sql`
 		UPDATE tag SET
 			media_count = (SELECT count(*) FROM media m WHERE m.id IN (${tagMedia})),
 			safe_count = (SELECT count(*) FROM media m WHERE m.id IN (${tagMedia}) AND m.rating = 'g')
 		${mediaIds ? sql`WHERE id IN (SELECT pt.tag_id FROM post_tag pt JOIN post p ON p.id = pt.post_id WHERE p.media_id IN (${mediaIds})
-			UNION SELECT tag_id FROM auto_tag WHERE media_id IN (${mediaIds}))` : sql``}
+			UNION SELECT tag_id FROM auto_tag WHERE media_id IN (${mediaIds})
+			UNION SELECT value FROM json_each(${JSON.stringify(tagIds)}))` : sql``}
 	`);
 }

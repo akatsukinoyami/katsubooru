@@ -35,6 +35,12 @@ export async function autoTags(m: { sha256: string; ext: string }): Promise<{ mo
 /** The file is missing or the model cannot read it. Asking again gives the same answer. */
 class BadInput extends Error {}
 
+/** Tags one media again now (media page button). */
+export async function retagMedia(m: { id: number; sha256: string; ext: string }) {
+	const { model, tags } = await autoTags(m);
+	recountTags(sql`${m.id}`, saveAutoTags(m.id, model, tags));
+}
+
 const BUDGET_MS = 10 * 60_000;
 
 /**
@@ -52,7 +58,7 @@ export async function tagMedia() {
 	const todo = or(isNull(media.taggedWith), and(ne(media.taggedWith, model), ne(media.taggedWith, '')));
 	const end = Date.now() + BUDGET_MS;
 	const done: number[] = [];
-	let retagged = false;
+	const lost: number[] = [];
 	try {
 		while (Date.now() < end) {
 			const batch = db.select({ id: media.id, sha256: media.sha256, ext: media.ext, taggedWith: media.taggedWith })
@@ -68,8 +74,7 @@ export async function tagMedia() {
 					if (!(e instanceof BadInput)) throw e;
 					console.error(`media ${m.id}:`, e.message);
 				}
-				saveAutoTags(m.id, by, tags);
-				retagged ||= m.taggedWith !== null;
+				lost.push(...saveAutoTags(m.id, by, tags));
 				done.push(m.id);
 			}
 		}
@@ -77,14 +82,14 @@ export async function tagMedia() {
 		console.error('tagger:', e instanceof Error ? e.message : e);
 	}
 	if (!done.length) return;
-	// A retag can drop old tags; only a full recount finds those.
-	recountTags(retagged ? undefined : sql.join(done.map((id) => sql`${id}`), sql`, `));
+	recountTags(sql.join(done.map((id) => sql`${id}`), sql`, `), lost);
 	console.log(`tagger: tagged ${done.length} media`);
 }
 
-/** Replaces the model tags of one media. by = '' marks a file the model cannot read. */
+/** Replaces the model tags of one media. by = '' marks a file the model cannot read. Returns the old tag ids, to recount. */
 export function saveAutoTags(mediaId: number, by: string, tags: AutoTag[]) {
-	db.transaction((tx) => {
+	return db.transaction((tx) => {
+		const old = tx.select({ id: autoTag.tagId }).from(autoTag).where(eq(autoTag.mediaId, mediaId)).all().map((r) => r.id);
 		tx.delete(autoTag).where(eq(autoTag.mediaId, mediaId)).run();
 		if (tags.length) {
 			tx.insert(tag).values(tags.map((t) => ({ name: t.name, type: t.type }))).onConflictDoNothing().run();
@@ -93,5 +98,6 @@ export function saveAutoTags(mediaId: number, by: string, tags: AutoTag[]) {
 			tx.insert(autoTag).values(tags.map((t) => ({ mediaId, tagId: ids.get(t.name)!, model: by, score: t.score }))).run();
 		}
 		tx.update(media).set({ taggedWith: by }).where(eq(media.id, mediaId)).run();
+		return old;
 	});
 }

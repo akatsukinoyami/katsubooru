@@ -4,9 +4,9 @@ import { dirname } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { parseQuery } from '../query';
 import { db, schema } from './db';
-import { mediaPath } from './ingest';
+import { mediaPath, recountTags } from './ingest';
 import { searchMedia } from './search';
-import { autoTags, tagMedia } from './tagger';
+import { autoTags, saveAutoTags, tagMedia } from './tagger';
 
 test('tagger answer: cuts by type, rating from the best rating tag', async () => {
 	let got = 0;
@@ -51,4 +51,13 @@ test('worker step: model tags are saved with model and score, found by search, c
 	} finally {
 		server.stop(true);
 	}
+});
+
+test('a retag that drops a tag recounts it', () => {
+	const [m] = db.insert(schema.media).values({ sha256: 'ef'.repeat(32), md5: 'ef'.repeat(16), ext: 'jpg', width: 1, height: 1, size: 1, rating: 'g' }).returning().all();
+	const count = () => db.select().from(schema.tag).where(eq(schema.tag.name, 'dropped_tag')).get()!.mediaCount;
+	recountTags(sql`${m.id}`, saveAutoTags(m.id, 'm', [{ name: 'dropped_tag', type: 'general', score: 0.9 }]));
+	expect(count()).toBe(1);
+	recountTags(sql`${m.id}`, saveAutoTags(m.id, 'm', []));
+	expect(count()).toBe(0);
 });
