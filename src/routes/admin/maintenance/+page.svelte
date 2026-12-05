@@ -16,7 +16,7 @@
 	<p>Records with no post (their source was removed): <b>{data.orphans.length}</b>.</p>
 	<p>Waiting for the worker to download: <b>{data.queued}</b>.</p>
 	{#if data.tagger}<p>Waiting for the tagger model: <b>{data.untagged}</b>. The model could not read: <b>{data.tagFailed}</b>.</p>{/if}
-	<div class="mt-2 flex flex-wrap justify-end">
+	<div class="mt-2 flex flex-col items-start gap-2">
 		<button class="btn btn-danger" formaction="?/deleteOrphans" disabled={!data.orphans.length}><Icon name="delete" />Delete records without a post</button>
 		<button class="btn btn-danger" formaction="?/deleteMissing" disabled={!data.missing.length}><Icon name="delete" />Delete records without a file</button>
 		{#if data.tagger}<button class="btn" formaction="?/retagFailed" disabled={!data.tagFailed}><Icon name="autoTag" />Try unreadable files again</button>{/if}

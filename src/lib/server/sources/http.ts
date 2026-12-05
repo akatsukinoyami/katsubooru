@@ -23,9 +23,10 @@ export async function politeFetch(
 	headers: Record<string, string> = {}
 ) {
 	for (let attempt = 0; ; attempt++) {
-		const wait = (lastCall.get(sourceId) ?? 0) + minIntervalMs - Date.now();
-		if (wait > 0) await Bun.sleep(wait);
-		lastCall.set(sourceId, Date.now());
+		// Book the slot before waiting: two callers for one site (worker loops) must not get the same slot.
+		const at = Math.max(Date.now(), (lastCall.get(sourceId) ?? 0) + minIntervalMs);
+		lastCall.set(sourceId, at);
+		if (at > Date.now()) await Bun.sleep(at - Date.now());
 		const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
 		if (res.status === 429 && attempt < MAX_429_RETRIES) {
 			console.warn(`429 from ${new URL(url).host}, waiting ${RETRY_429_MS / 1000}s`);

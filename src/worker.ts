@@ -93,15 +93,33 @@ function countSizes(all: boolean) {
 	for (const s of subs) db.update(subscription).set({ bytes: querySize(parseQuery(s.query)) }).where(eq(subscription.id, s.id)).run();
 }
 
-console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
-// Own loop: the tagger mostly waits for the tagger server, so downloads go on at the same time.
-void (async () => {
+/**
+ * Runs step every LOOP_MS after it ends. Loops run at the same time: while one waits for a site or the tagger,
+ * the others go on. Requests to one site still keep its pace (politeFetch).
+ */
+const loop = (name: string, step: () => unknown) => (async () => {
 	for (;;) {
-		await tagMedia().catch((e) => console.error('tagger:', e));
+		try {
+			await step();
+		} catch (e) {
+			console.error(`${name}:`, e);
+		}
 		await Bun.sleep(LOOP_MS);
 	}
 })();
-for (;;) {
+
+console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
+loop('tagger', tagMedia);
+// Admin requests (download again, missing set pages) need not wait for long subscription checks.
+loop('repair & sets', async () => {
+	await repairQueued();
+	await backfillMeta();
+	await hashMedia();
+	await syncPools();
+	markVariants();
+	await fetchMissingPages();
+});
+await loop('subscriptions', async () => {
 	ensureStates();
 	const due = dueChecks();
 	const since = lastPostId();
@@ -111,13 +129,6 @@ for (;;) {
 	}));
 	if (due.length) recountTags(mediaSince(since));
 	if (due.length || !existsSync(ALIAS_PAIRS_PATH)) saveAliasPairs();
-	await repairQueued();
-	await backfillMeta();
-	await hashMedia();
-	await syncPools();
-	markVariants();
-	await fetchMissingPages();
 	countSizes(due.length > 0);
 	db.run(sql`DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ${LOG_KEEP}`);
-	await Bun.sleep(LOOP_MS);
-}
+});
