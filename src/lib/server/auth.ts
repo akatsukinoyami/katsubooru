@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import { ADMIN_PASSWORD } from './config';
 import { db, schema } from './db';
+import type { AccountRole } from './perms';
 
 const { user, session } = schema;
 
@@ -11,7 +12,7 @@ const MIN_PASSWORD = 8;
 
 const sha256 = (s: string) => new Bun.CryptoHasher('sha256').update(s).digest('hex');
 
-export type SessionUser = { id: number; name: string; role: 'user' | 'admin'; blacklist: string };
+export type SessionUser = { id: number; name: string; role: AccountRole; blacklist: string };
 
 /** Error text for a bad name or password, else undefined. */
 export function badAccount(name: string, password: string) {
@@ -27,12 +28,12 @@ export const hasUsers = () => !!db.select({ id: user.id }).from(user).limit(1).g
 export const setupKeyOk = (k: string) =>
 	ADMIN_PASSWORD === '' || (k.length === ADMIN_PASSWORD.length && timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_PASSWORD)));
 
-/** The first account, as admin. undefined when an account already exists (two tabs at the same time). */
+/** The first account, as owner. undefined when an account already exists (two tabs at the same time). */
 export async function makeFirstAdmin(name: string, password: string) {
 	const passHash = await hashPassword(password);
 	return db.transaction((tx) => {
 		if (tx.select({ id: user.id }).from(user).limit(1).get()) return;
-		return tx.insert(user).values({ name, passHash, role: 'admin' }).returning({ id: user.id }).get().id;
+		return tx.insert(user).values({ name, passHash, role: 'owner' }).returning({ id: user.id }).get().id;
 	}, { behavior: 'immediate' });
 }
 

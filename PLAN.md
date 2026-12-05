@@ -69,8 +69,9 @@ One SvelteKit app + one worker process. Same code base, same DB.
 - Media on several sites with different ratings → take the strictest.
 
 User accounts (done):
-- Roles: anonymous (safe only) → user (safe + unsafe) → admin (all + admin pages).
-- The first account is made on `/login` and is admin. It needs `ADMIN_PASSWORD` from `.env` when that is set.
+- Roles: anonymous (safe only) → user (safe + unsafe) → admin (all + admin pages, manages `user` accounts)
+  → owner (also manages admins and owners: permission `admins.manage`).
+- The first account is made on `/login` and is owner. It needs `ADMIN_PASSWORD` from `.env` when that is set.
   After that `ADMIN_PASSWORD` is not used. An admin makes the other accounts on `/admin/users`. No open sign-up.
 - `user` table: name, password hash (Bun.password, argon2id), role, blacklist. `session` table: sha256 of the
   cookie token, 30 days. A new password ends the other sessions of that user.

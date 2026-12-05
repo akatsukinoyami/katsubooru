@@ -2,59 +2,68 @@ import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { badAccount, hashPassword, setPassword } from '#lib/server/auth.ts';
 import { db, schema } from '#lib/server/db/index.ts';
-import { ROLES } from '#lib/server/perms.ts';
+import { canManage, ROLES, type AccountRole } from '#lib/server/perms.ts';
 
-// The page and its actions need 'users.manage' (hooks.server.ts).
+// The page needs 'users.manage' (hooks.server.ts). Accounts of admins and owners also need 'admins.manage' (canManage).
 const { user } = schema;
 
 export const load = ({ locals }) => ({
-	users: db.select({ id: user.id, name: user.name, role: user.role, createdAt: user.createdAt }).from(user).orderBy(user.name).all(),
+	users: db.select({ id: user.id, name: user.name, role: user.role, createdAt: user.createdAt }).from(user).orderBy(user.name).all()
+		.map((u) => ({ ...u, editable: u.id !== locals.user!.id && canManage(locals, u.role) })),
 	me: locals.user!.id,
-	roles: ROLES
+	// Roles this viewer may give.
+	roles: ROLES.filter((r) => canManage(locals, r))
 });
 
-const roleOf = (f: FormData) => (ROLES as readonly string[]).includes(String(f.get('role'))) ? (String(f.get('role')) as (typeof ROLES)[number]) : undefined;
+const roleOf = (f: FormData) => ROLES.find((r) => r === f.get('role'));
 
-/** Id of another user from the form. An admin cannot change their own role or delete themselves: no lock-out. */
-const otherId = (f: FormData, me: number) => {
-	const id = Number(f.get('id'));
-	return id && id !== me ? id : undefined;
-};
+/**
+ * The account from the form, when the viewer may change it.
+ * Not their own (no lock-out by mistake), and only roles they may manage.
+ */
+function target(f: FormData, locals: App.Locals) {
+	const u = db.select({ id: user.id, role: user.role }).from(user).where(eq(user.id, Number(f.get('id')) || 0)).get();
+	if (u && u.id !== locals.user!.id && canManage(locals, u.role)) return u;
+}
+
+const forbidden = () => fail(403, { error: 'You may not change this account.' });
 
 export const actions = {
-	add: async ({ request }) => {
+	add: async ({ request, locals }) => {
 		const f = await request.formData();
 		const name = String(f.get('name') ?? '').trim();
 		const password = String(f.get('password') ?? '');
 		const role = roleOf(f);
 		const bad = badAccount(name, password) ?? (role ? undefined : 'Unknown role');
 		if (bad) return fail(400, { error: bad, name });
+		if (!canManage(locals, role!)) return fail(403, { error: `You may not make ${role} accounts.`, name });
 		if (db.select({ id: user.id }).from(user).where(eq(user.name, name)).get()) return fail(400, { error: `"${name}" exists already`, name });
 		db.insert(user).values({ name, role, passHash: await hashPassword(password) }).run();
 		return { done: `Added ${name}.` };
 	},
 	role: async ({ request, locals }) => {
 		const f = await request.formData();
-		const id = otherId(f, locals.user!.id);
-		const role = roleOf(f);
-		if (!id || !role) return fail(400, { error: 'You cannot change your own role.' });
-		db.update(user).set({ role }).where(eq(user.id, id)).run();
+		const u = target(f, locals);
+		const role: AccountRole | undefined = roleOf(f);
+		if (!u || !role || !canManage(locals, role)) return forbidden();
+		db.update(user).set({ role }).where(eq(user.id, u.id)).run();
 		return { done: 'Role saved.' };
 	},
-	// The user is logged out everywhere.
-	password: async ({ request }) => {
+	// The user is logged out everywhere. Your own password: on /settings.
+	password: async ({ request, locals }) => {
 		const f = await request.formData();
-		const id = Number(f.get('id'));
+		const u = target(f, locals);
+		if (!u) return forbidden();
 		const password = String(f.get('password') ?? '');
 		const bad = badAccount('x', password);
 		if (bad) return fail(400, { error: bad });
-		await setPassword(id, password);
+		await setPassword(u.id, password);
 		return { done: 'Password set.' };
 	},
 	remove: async ({ request, locals }) => {
-		const id = otherId(await request.formData(), locals.user!.id);
-		if (!id) return fail(400, { error: 'You cannot delete yourself.' });
-		db.delete(user).where(eq(user.id, id)).run();
+		const u = target(await request.formData(), locals);
+		if (!u) return forbidden();
+		db.delete(user).where(eq(user.id, u.id)).run();
 		return { done: 'User deleted.' };
 	}
 };

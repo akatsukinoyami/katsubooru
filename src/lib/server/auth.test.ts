@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { checkLogin, endSession, hasUsers, makeFirstAdmin, sessionUser, setPassword, startSession } from './auth';
 import { db, schema } from './db';
-import { can } from './perms';
+import { can, canManage } from './perms';
 
-test('first account is admin, only once; sessions log in and out; a new password ends other sessions', async () => {
+test('first account is owner, only once; sessions log in and out; a new password ends other sessions', async () => {
 	expect(hasUsers()).toBe(false);
 	const id = (await makeFirstAdmin('boss', 'password1'))!;
 	expect(id).toBeNumber();
@@ -16,7 +16,7 @@ test('first account is admin, only once; sessions log in and out; a new password
 	const a = startSession(id);
 	const b = startSession(id);
 	const u = sessionUser(a)!;
-	expect(u.role).toBe('admin');
+	expect(u.role).toBe('owner');
 	expect(can({ role: u.role }, 'maintenance')).toBe(true);
 	expect(sessionUser('not-a-token')).toBeUndefined();
 
@@ -38,4 +38,12 @@ test('a user sees unsafe media but no admin action', () => {
 	expect(can({ role: 'user' }, 'media.unsafe')).toBe(true);
 	for (const p of ['maintenance', 'sources.edit', 'subs.check', 'media.retag', 'sets.edit', 'users.manage'] as const) expect(can({ role: 'user' }, p)).toBe(false);
 	expect(can({ role: 'anon' }, 'media.unsafe')).toBe(false);
+});
+
+test('an admin manages users but not admins; an owner manages both', () => {
+	expect(canManage({ role: 'admin' }, 'user')).toBe(true);
+	expect(canManage({ role: 'admin' }, 'admin')).toBe(false);
+	expect(canManage({ role: 'admin' }, 'owner')).toBe(false);
+	expect(canManage({ role: 'owner' }, 'admin')).toBe(true);
+	expect(canManage({ role: 'user' }, 'user')).toBe(false);
 });

@@ -1,3 +1,4 @@
+import type { AccountRole } from '../perms';
 import { sqliteTable, integer, real, text, primaryKey, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
 
 // g = general (safe), s = sensitive, q = questionable, e = explicit. Order = strictness.
@@ -233,13 +234,13 @@ export const log = sqliteTable(
 	(t) => [index('log_level').on(t.level)]
 );
 
-// Accounts. The first one is made on /login and is admin; an admin makes the others on /admin/users.
+// Accounts. The first one is made on /login and is owner; an admin makes the others on /admin/users.
 export const user = sqliteTable('user', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
 	name: text('name').notNull().unique(),
 	// Bun.password (argon2id), never the password itself.
 	passHash: text('pass_hash').notNull(),
-	role: text('role').$type<'user' | 'admin'>().notNull().default('user'),
+	role: text('role').$type<AccountRole>().notNull().default('user'),
 	// Blacklisted tags, space-separated. Anonymous users keep theirs in a cookie.
 	blacklist: text('blacklist').notNull().default(''),
 	createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
