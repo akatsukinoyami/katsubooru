@@ -8,14 +8,21 @@
 	let editing = $state<number | null>(null);
 	// Keep the sort in the action URL: a form post without JS reloads the page from this URL.
 	const act = (name: string) => `?/${name}&sort=${data.sort}`;
+	// The same permissions guard these pages in hooks.server.ts.
+	const PAGES = [
+		{ href: '/admin/sources', icon: 'source', label: 'Sources and API keys', perm: 'sources.edit' },
+		{ href: '/admin/tags', icon: 'tags', label: 'Tags', perm: 'tags.edit' },
+		{ href: '/admin/maintenance', icon: 'maintenance', label: 'Maintenance', perm: 'maintenance' },
+		{ href: '/admin/log', icon: 'log', label: 'Log', perm: 'log.view' },
+		{ href: '/admin/users', icon: 'users', label: 'Users', perm: 'users.manage' }
+	] as const;
 </script>
 
 <div class="mb-3 flex flex-wrap items-center gap-1">
 	<h1 class="mb-0 mr-3">Admin</h1>
-	<a href="/admin/sources" class="btn btn-ghost"><Icon name="source" />Sources and API keys</a>
-	<a href="/admin/tags" class="btn btn-ghost"><Icon name="tags" />Tags</a>
-	<a href="/admin/maintenance" class="btn btn-ghost"><Icon name="maintenance" />Maintenance</a>
-	<a href="/admin/log" class="btn btn-ghost"><Icon name="log" />Log</a>
+	{#each PAGES as p (p.href)}
+		{#if data.perms.includes(p.perm)}<a href={p.href} class="btn btn-ghost"><Icon name={p.icon} />{p.label}</a>{/if}
+	{/each}
 	<span class="flex-1"></span>
 	<span class="text-sm text-zinc-400">{data.totals?.media} media · {data.totals?.posts} posts · {data.totals?.tags} tags · {size(data.totals?.bytes ?? 0)}</span>
 </div>
@@ -91,7 +98,7 @@
 				</div></td>
 				<td>
 					<div class="flex">
-						<form method="POST" action={act('checkNow')} use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-run btn-sm" title="Check now" aria-label="Check {s.query} now"><Icon name="reload" /></button></form>
+						{#if data.perms.includes('subs.check')}<form method="POST" action={act('checkNow')} use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-run btn-sm" title="Check now" aria-label="Check {s.query} now"><Icon name="reload" /></button></form>{/if}
 						<form method="POST" action={act('toggle')} use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-ghost btn-sm" title={s.enabled ? 'Pause' : 'Resume'} aria-label="{s.enabled ? 'Pause' : 'Resume'} {s.query}"><Icon name={s.enabled ? 'pause' : 'play'} /></button></form>
 						<form method="POST" action={act('remove')} use:enhance><input type="hidden" name="id" value={s.id} /><button class="btn btn-danger btn-sm" title="Remove" aria-label="Remove {s.query}"><Icon name="delete" /></button></form>
 					</div>

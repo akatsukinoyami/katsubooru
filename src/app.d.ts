@@ -5,6 +5,8 @@ declare global {
 	namespace App {
 		interface Locals {
 			role: Role;
+			user: { id: number; name: string } | undefined;
+			blacklist: string[];
 		}
 	}
 }

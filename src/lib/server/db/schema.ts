@@ -232,3 +232,26 @@ export const log = sqliteTable(
 	},
 	(t) => [index('log_level').on(t.level)]
 );
+
+// Accounts. The first one is made on /login and is admin; an admin makes the others on /admin/users.
+export const user = sqliteTable('user', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	name: text('name').notNull().unique(),
+	// Bun.password (argon2id), never the password itself.
+	passHash: text('pass_hash').notNull(),
+	role: text('role').$type<'user' | 'admin'>().notNull().default('user'),
+	// Blacklisted tags, space-separated. Anonymous users keep theirs in a cookie.
+	blacklist: text('blacklist').notNull().default(''),
+	createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
+});
+
+// A login. id = sha256 of the cookie token, so a copy of the DB cannot log in.
+export const session = sqliteTable(
+	'session',
+	{
+		id: text('id').primaryKey(),
+		userId: integer('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+		expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull()
+	},
+	(t) => [index('session_user').on(t.userId)]
+);

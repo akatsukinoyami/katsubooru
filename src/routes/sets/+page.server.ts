@@ -1,12 +1,11 @@
-import { BLACKLIST_COOKIE, parseBlacklist } from '#lib/query.ts';
 import { db, schema } from '#lib/server/db/index.ts';
 import { can } from '#lib/server/perms.ts';
 import { setItems } from '#lib/server/sets.ts';
 import { desc } from 'drizzle-orm';
 
-export const load = ({ locals, cookies }) => {
+export const load = ({ locals }) => {
 	const unsafe = can(locals, 'media.unsafe');
-	const blacklist = parseBlacklist(cookies.get(BLACKLIST_COOKIE));
+	const blacklist = locals.blacklist;
 	// shortcut: pages read per set and no paging. Fine for hundreds of sets; page it in SQL when it gets slow.
 	const sets = db.select().from(schema.imageSet).orderBy(desc(schema.imageSet.id)).all();
 	return {

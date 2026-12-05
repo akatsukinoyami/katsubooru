@@ -1,17 +1,72 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import { ADMIN_PASSWORD } from './config';
-import type { Role } from './perms';
+import { db, schema } from './db';
+
+const { user, session } = schema;
 
 export const SESSION_COOKIE = 'session';
+export const SESSION_DAYS = 30;
+const MIN_PASSWORD = 8;
 
-// shortcut: one shared password, stateless cookie. Changing ADMIN_PASSWORD logs everyone out.
-// Upgrade when user accounts come (see PLAN.md, user roles).
-const token = () => createHmac('sha256', ADMIN_PASSWORD).update('admin-session').digest('hex');
+const sha256 = (s: string) => new Bun.CryptoHasher('sha256').update(s).digest('hex');
 
-const same = (a: string, b: string) =>
-	a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+export type SessionUser = { id: number; name: string; role: 'user' | 'admin'; blacklist: string };
 
-export const checkPassword = (p: string) => ADMIN_PASSWORD !== '' && same(p, ADMIN_PASSWORD);
-export const sessionToken = () => token();
-export const roleFromCookie = (c: string | undefined): Role =>
-	ADMIN_PASSWORD !== '' && c !== undefined && same(c, token()) ? 'admin' : 'anon';
+/** Error text for a bad name or password, else undefined. */
+export function badAccount(name: string, password: string) {
+	if (!/^[\w.-]{1,32}$/.test(name)) return 'Name: 1–32 letters, digits, _ . -';
+	if (password.length < MIN_PASSWORD) return `Password: at least ${MIN_PASSWORD} characters`;
+}
+
+export const hashPassword = (p: string) => Bun.password.hash(p);
+
+export const hasUsers = () => !!db.select({ id: user.id }).from(user).limit(1).get();
+
+/** ADMIN_PASSWORD from .env guards making the first account. Empty = anyone who opens /login first. */
+export const setupKeyOk = (k: string) =>
+	ADMIN_PASSWORD === '' || (k.length === ADMIN_PASSWORD.length && timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_PASSWORD)));
+
+/** The first account, as admin. undefined when an account already exists (two tabs at the same time). */
+export async function makeFirstAdmin(name: string, password: string) {
+	const passHash = await hashPassword(password);
+	return db.transaction((tx) => {
+		if (tx.select({ id: user.id }).from(user).limit(1).get()) return;
+		return tx.insert(user).values({ name, passHash, role: 'admin' }).returning({ id: user.id }).get().id;
+	}, { behavior: 'immediate' });
+}
+
+/** User id when name and password match. */
+export async function checkLogin(name: string, password: string) {
+	const u = db.select().from(user).where(eq(user.name, name)).get();
+	// shortcut: no limit on tries. Argon2 makes each try slow; add a limit if the site is open to the internet.
+	if (u && (await Bun.password.verify(password, u.passHash))) return u.id;
+}
+
+/** New session for the user. Returns the cookie token. */
+export function startSession(userId: number) {
+	const token = randomBytes(32).toString('hex');
+	db.delete(session).where(lt(session.expiresAt, new Date())).run();
+	db.insert(session).values({ id: sha256(token), userId, expiresAt: new Date(Date.now() + SESSION_DAYS * 86400_000) }).run();
+	return token;
+}
+
+export function sessionUser(token: string | undefined): SessionUser | undefined {
+	if (!token) return;
+	return db.select({ id: user.id, name: user.name, role: user.role, blacklist: user.blacklist })
+		.from(session).innerJoin(user, eq(user.id, session.userId))
+		.where(and(eq(session.id, sha256(token)), gt(session.expiresAt, new Date()))).get();
+}
+
+export function endSession(token: string | undefined) {
+	if (token) db.delete(session).where(eq(session.id, sha256(token))).run();
+}
+
+/** New password. All sessions of the user end, except `keep` (the one that changed it). */
+export async function setPassword(userId: number, password: string, keep?: string) {
+	const passHash = await hashPassword(password);
+	db.transaction((tx) => {
+		tx.update(user).set({ passHash }).where(eq(user.id, userId)).run();
+		tx.delete(session).where(and(eq(session.userId, userId), ne(session.id, keep ? sha256(keep) : ''))).run();
+	}, { behavior: 'immediate' });
+}

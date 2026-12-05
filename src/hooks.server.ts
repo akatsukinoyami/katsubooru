@@ -1,13 +1,18 @@
 import { error } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { roleFromCookie, SESSION_COOKIE } from '#lib/server/auth.ts';
+import { sessionUser, SESSION_COOKIE } from '#lib/server/auth.ts';
 import { can, type Perm } from '#lib/server/perms.ts';
+import { BLACKLIST_COOKIE, parseBlacklist } from '#lib/query.ts';
 
-// Every admin route and its form actions are guarded here, by path prefix.
+// Every admin page and its form actions are guarded here, by path prefix. First match wins.
+// Actions that need another permission than their page check it themselves (need()).
 const ADMIN_ROUTES: [string, Perm][] = [
-	['/admin/sources', 'admin.sources'],
-	['/admin/maintenance', 'admin.sources'],
-	['/admin', 'admin.subscriptions']
+	['/admin/sources', 'sources.edit'],
+	['/admin/maintenance', 'maintenance'],
+	['/admin/tags', 'tags.edit'],
+	['/admin/log', 'log.view'],
+	['/admin/users', 'users.manage'],
+	['/admin', 'subs.edit']
 ];
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -18,7 +23,11 @@ export const crossSite = (r: Request) =>
 
 export const handle: Handle = async ({ event, resolve }) => {
 	if (crossSite(event.request)) error(403, 'Cross-site form submissions are forbidden');
-	event.locals.role = roleFromCookie(event.cookies.get(SESSION_COOKIE));
+	const u = sessionUser(event.cookies.get(SESSION_COOKIE));
+	event.locals.role = u?.role ?? 'anon';
+	event.locals.user = u && { id: u.id, name: u.name };
+	// Accounts keep the blacklist in the user row, anonymous users in a cookie.
+	event.locals.blacklist = parseBlacklist(u ? u.blacklist : event.cookies.get(BLACKLIST_COOKIE));
 	const p = event.url.pathname;
 	const need = ADMIN_ROUTES.find(([prefix]) => p === prefix || p.startsWith(prefix + '/'))?.[1];
 	if (need && !can(event.locals, need)) error(404, 'Not found');

@@ -24,10 +24,10 @@ Next, in order:
 4. Notes (translations) overlay. Done for Danbooru, with artist's commentary and pixiv page links.
    Gelbooru / rule34 / e621 / Moebooru notes done too. Left: refresh notes added on the site later.
 5. Tag aliases + merge suggestions page (done: manual aliases and suggestions on `/admin/tags`; left: Danbooru alias import).
-6. User accounts and roles.
+6. User accounts and roles (done: `/login`, `/admin/users`, password change on `/settings`).
 7. Blacklisted tags per user: media with these tags is hidden in search and sets
    (like booru blacklists). Anonymous: a cookie per browser, set on `/settings` (done: search, sets, variants).
-   Logged in: the list lives in the user row, not in the cookie (comes with accounts, step 6).
+   Logged in: the list lives in the user row, not in the cookie (done).
 8. i18n: UI text in several languages (at least English and Russian).
 
 ## Goals
@@ -58,7 +58,7 @@ One SvelteKit app + one worker process. Same code base, same DB.
 ## Access
 
 - Anonymous: portal shows only `general` (safe) media. Admin is closed.
-- Logged in (one password from env `ADMIN_PASSWORD`): everything, admin open.
+- Accounts: role `user` sees every rating, `admin` also has the admin pages.
 - The filter is on the server, in every query. Not only hidden in the UI.
 - Files and thumbnails are served by a route that checks the rating, not as a static folder.
   Otherwise anyone who knows a file hash can open any file.
@@ -68,23 +68,17 @@ One SvelteKit app + one worker process. Same code base, same DB.
   e621/Moebooru s/q/e (their `s` = safe). Only `general` (and e621/Moebooru `s`) is safe.
 - Media on several sites with different ratings → take the strictest.
 
-Later (low priority): user accounts.
+User accounts (done):
 - Roles: anonymous (safe only) → user (safe + unsafe) → admin (all + admin pages).
-- Admin sees the user list and can make a user admin.
-- The first account is admin. `ADMIN_PASSWORD` login goes away then.
-- `user` table: name, password hash, role. Sessions in the DB.
-- Prepare now: one check `can(locals, perm)`. Roles → permissions map is a constant in code:
-  ```ts
-  type Perm = 'media.unsafe' | 'admin.sources' | 'admin.subscriptions' | 'admin.tags' | 'admin.users';
-  const ROLE_PERMS: Record<Role, Perm[]> = {
-    anon: [],
-    user: ['media.unsafe'],
-    admin: ['media.unsafe', 'admin.sources', 'admin.subscriptions', 'admin.tags', 'admin.users'],
-  };
-  ```
-  `Perm` is a type, so a typo is a compile error.
-  Today: logged in by `ADMIN_PASSWORD` = admin, else anon. Later only the role source changes.
-  Not planned: roles and permissions editable in the DB/UI (add only if really needed).
+- The first account is made on `/login` and is admin. It needs `ADMIN_PASSWORD` from `.env` when that is set.
+  After that `ADMIN_PASSWORD` is not used. An admin makes the other accounts on `/admin/users`. No open sign-up.
+- `user` table: name, password hash (Bun.password, argon2id), role, blacklist. `session` table: sha256 of the
+  cookie token, 30 days. A new password ends the other sessions of that user.
+- Every page and form action checks a permission, never a role: `can(locals, perm)` / `need(locals, perm)`
+  (`src/lib/server/perms.ts`). Admin pages are guarded by path in `hooks.server.ts`; an action that needs another
+  permission than its page calls `need()`. Roles → permissions map is a constant in code. `Perm` is a type,
+  so a typo is a compile error.
+- Not planned: roles and permissions editable in the DB/UI (add only if really needed).
 
 ## Repo (public on GitHub)
 

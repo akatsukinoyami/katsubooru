@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { covers, normTag, parseQuery } from '#lib/query.ts';
 import { db, schema } from '#lib/server/db/index.ts';
+import { need } from '#lib/server/perms.ts';
 
 const { subscription, subState } = schema;
 
@@ -94,7 +95,8 @@ export const actions = {
 		db.update(subState).set(on ? { enabled: true, lastCheckAt: null, lastError: null } : { enabled: false, lastError: null }).where(where).run();
 	},
 	// The worker picks rows with last_check_at = NULL on its next loop (within a minute).
-	checkNow: async ({ request }) => {
+	checkNow: async ({ request, locals }) => {
+		need(locals, 'subs.check');
 		db.update(subState).set({ lastCheckAt: null }).where(eq(subState.subscriptionId, await idOf(request))).run();
 	}
 };

@@ -23,8 +23,8 @@
 	{#if data.isAdmin}
 		<a href="/admin" class={tab(page.url.pathname.startsWith('/admin'))} title="Admin" aria-label="Admin"><Icon name="admin" size={22} /></a>
 	{/if}
-	{#if data.loggedIn}
-		<form method="POST" action="/logout"><button class={tab(false)} title="Log out" aria-label="Log out"><Icon name="logout" size={22} /></button></form>
+	{#if data.user}
+		<form method="POST" action="/logout"><button class={tab(false)} title="Log out ({data.user})" aria-label="Log out ({data.user})"><Icon name="logout" size={22} /></button></form>
 	{:else}
 		<a href="/login" class={tab(page.url.pathname === '/login')} title="Log in" aria-label="Log in"><Icon name="login" size={22} /></a>
 	{/if}

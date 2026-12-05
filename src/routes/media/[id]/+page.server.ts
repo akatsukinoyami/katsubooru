@@ -2,17 +2,16 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '#lib/server/db/index.ts';
 import { viewableMedia } from '#lib/server/media.ts';
-import { can } from '#lib/server/perms.ts';
+import { can, need } from '#lib/server/perms.ts';
 import { ADAPTERS } from '#lib/server/sources/index.ts';
 import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts';
-import { BLACKLIST_COOKIE, parseBlacklist } from '#lib/query.ts';
 import { noteText } from '#lib/text.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
 import { retagMedia } from '#lib/server/tagger.ts';
 
 const { post, source, note } = schema;
 
-export const load = ({ params, locals, cookies }) => {
+export const load = ({ params, locals }) => {
 	const media = viewableMedia(params.id, locals);
 	const rows = db
 		.select({ post, src: source })
@@ -50,7 +49,7 @@ export const load = ({ params, locals, cookies }) => {
 		) x JOIN tag t ON t.id = x.tag_id
 		GROUP BY t.id ORDER BY t.type, t.name`);
 	const unsafe = can(locals, 'media.unsafe');
-	const blacklist = parseBlacklist(cookies.get(BLACKLIST_COOKIE));
+	const blacklist = locals.blacklist;
 	const inSets = new Set<number | null>();
 	const sets = setsOfMedia(media.id).flatMap((s) => {
 		const items = setItems(s.id, unsafe, blacklist);
@@ -68,8 +67,8 @@ export const load = ({ params, locals, cookies }) => {
 	return {
 		media, sources, tags, commentary, notes, sets,
 		variants: keep(variants, media.id, inSets),
-		canFetch: can(locals, 'admin.subscriptions'),
-		canSuggest: !!TAGGER_URL && can(locals, 'admin.subscriptions')
+		canFetch: can(locals, 'sets.edit'),
+		canSuggest: !!TAGGER_URL && can(locals, 'media.retag')
 	};
 };
 
@@ -84,14 +83,15 @@ export const actions = {
 	// Not awaited: a big video on the NAS takes minutes, and browsers give up on a request after ~60 s.
 	// shortcut: the page does not learn when it is done (reload); SSE could tell it.
 	retag: ({ params, locals }) => {
-		if (!TAGGER_URL || !can(locals, 'admin.subscriptions')) error(403, 'Forbidden');
+		if (!TAGGER_URL) error(404, 'Not found');
+		need(locals, 'media.retag');
 		const m = viewableMedia(params.id, locals);
 		retagMedia(m).then(() => console.log(`retag media ${m.id}: done`), (e) => console.error(`retag media ${m.id}:`, e));
 		return { retagging: true };
 	},
 	// The whole variant group (every rating, no blacklist) becomes one set, in the list order.
 	makeSet: async ({ params, locals, request }) => {
-		if (!can(locals, 'admin.subscriptions')) error(403, 'Forbidden');
+		need(locals, 'sets.edit');
 		const title = String((await request.formData()).get('title') ?? '').trim();
 		if (!title) return fail(400, { error: 'Title is empty' });
 		const ids = variantsOf(viewableMedia(params.id, locals), true, []);

@@ -16,7 +16,7 @@ cp docker-compose.example.yml docker-compose.yml   # change paths and ports here
 docker compose up -d --build                         # old Docker (e.g. Synology): docker-compose up -d --build
 ```
 
-Open http://localhost:3000, log in, go to Admin → Sources, add a source, then add subscriptions.
+Open http://localhost:3000/login and make the admin account (it asks for `ADMIN_PASSWORD`). Go to Admin → Sources, add a source, then add subscriptions.
 
 ## Develop
 

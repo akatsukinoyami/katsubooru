@@ -1,5 +1,5 @@
 <script lang="ts">
-	// User settings. Works without an account: stored in a cookie on this browser.
+	// User settings. Without an account they are stored in cookies on this browser.
 	import TagInput from '#lib/components/TagInput.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { enhance } from '$app/forms';
@@ -11,11 +11,11 @@
 	const modeLabel = { off: 'Off', rating: 'Rating', type: 'Type' };
 </script>
 
-<form method="POST" use:enhance={() => ({ update }) => update({ reset: false })} class="card mx-auto mt-12 grid max-w-xl gap-3">
+<form method="POST" action="?/save" use:enhance={() => ({ update }) => update({ reset: false })} class="card mx-auto mt-12 grid max-w-xl gap-3">
 	<h1 class="mb-0">Settings</h1>
 	<p class="text-sm text-zinc-400">
 		Blacklist: images with any of these tags are hidden from search. Separate tags with spaces.
-		It is saved in this browser only.
+		{data.user ? 'It is saved in your account.' : 'It is saved in this browser only.'}
 	</p>
 	<div class="flex"><TagInput bind:value={blacklist} name="blacklist" label="Blacklisted tags" placeholder="tag1 tag2" /></div>
 	<fieldset class="grid gap-2">
@@ -41,3 +41,17 @@
 		<button class="btn"><Icon name="save" />Save</button>
 	</div>
 </form>
+
+{#if data.user}
+	<form method="POST" action="?/password" use:enhance class="card mx-auto mt-6 grid max-w-xl gap-3">
+		<h2 class="mb-0">Password</h2>
+		<input type="text" name="username" value={data.user} autocomplete="username" hidden />
+		<label class="grid gap-1 text-sm text-zinc-400">Current password <input class="input" type="password" name="current" autocomplete="current-password" required /></label>
+		<label class="grid gap-1 text-sm text-zinc-400">New password <input class="input" type="password" name="new" autocomplete="new-password" minlength="8" required /></label>
+		<div class="flex items-center justify-end gap-3">
+			{#if form?.pwError}<span role="alert" class="text-sm text-red-400">{form.pwError}</span>{/if}
+			{#if form?.pwSaved}<span role="status" class="text-sm text-green-400">Password changed. Other browsers are logged out.</span>{/if}
+			<button class="btn"><Icon name="save" />Change password</button>
+		</div>
+	</form>
+{/if}
