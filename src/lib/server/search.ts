@@ -3,6 +3,7 @@ import { withAliases } from './aliases';
 import { db } from './db';
 import type { ParsedQuery } from '../query';
 import type { Rating } from './db/schema';
+import type { MediaKind } from '../frames';
 
 export const PAGE_SIZE = 60;
 
@@ -17,7 +18,7 @@ const onSite = (name: string, m: string) => sql`EXISTS (
 	SELECT 1 FROM post p JOIN source s ON s.id = p.source_id
 	WHERE p.media_id = ${sql.raw(m)}.id AND lower(replace(s.name, ' ', '_')) = ${name})`;
 
-export type MediaRow = { id: number; sha256: string; ext: string; rating: Rating; width: number; height: number };
+export type MediaRow = { id: number; sha256: string; ext: string; rating: Rating; width: number; height: number; kind: MediaKind };
 
 /**
  * `unsafe = false` forces general-only. This is the server-side safe filter, keep it here.
@@ -34,11 +35,22 @@ export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number): Medi
 		for (const s of q.notSources) where.push(sql`NOT ${onSite(s, m)}`);
 		return sql.join(where, sql` AND `);
 	};
+	// Kind for the thumbnail border, only for the rows of this page. Variants: only ones this viewer may see.
+	// shortcut: the blacklist is not applied to variants, so a frame can point at a hidden variant.
 	return db.all<MediaRow>(sql`
-		SELECT m.id, m.sha256, m.ext, m.rating, m.width, m.height FROM media m
-		WHERE ${matches('m')} AND NOT (coalesce(m.variant_of, m.id) != m.id
-			AND EXISTS (SELECT 1 FROM media v WHERE v.id = m.variant_of AND ${matches('v')}))
-		ORDER BY m.id DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`);
+		SELECT r.*, CASE
+			WHEN EXISTS (SELECT 1 FROM post p JOIN set_page sp ON sp.md5 = p.md5 WHERE p.media_id = r.id) THEN 'set'
+			WHEN r.variant_of IS NOT NULL AND EXISTS (SELECT 1 FROM media v WHERE v.variant_of = r.variant_of AND v.id != r.id
+				${unsafe ? sql`` : sql`AND v.rating = 'g'`}) THEN 'variants'
+			WHEN r.ext IN ('mp4', 'webm') THEN 'video'
+			WHEN r.ext = 'gif' THEN 'gif'
+			ELSE 'picture' END AS kind
+		FROM (
+			SELECT m.id, m.sha256, m.ext, m.rating, m.width, m.height, m.variant_of FROM media m
+			WHERE ${matches('m')} AND NOT (coalesce(m.variant_of, m.id) != m.id
+				AND EXISTS (SELECT 1 FROM media v WHERE v.id = m.variant_of AND ${matches('v')}))
+			ORDER BY m.id DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
+		) r ORDER BY r.id DESC`);
 }
 
 /** Autocomplete: prefix match, most used first. Anonymous users get safe counts only. */

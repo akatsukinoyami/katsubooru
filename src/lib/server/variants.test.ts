@@ -54,6 +54,8 @@ test('a variant group becomes a hand-made set, and back', () => {
 	markVariants();
 	const groupOf = () => db.select({ v: media.variantOf }).from(media).where(inArray(media.id, ids)).all().map((r) => r.v);
 	expect(groupOf()).toEqual([ids[0], ids[0], ids[0]]);
+	const kind = () => searchMedia(parseQuery(''), true, 1).find((m) => m.id === ids[0])?.kind;
+	expect(kind()).toBe('variants');
 
 	const setId = makeSet('hand comic', ids);
 	expect(groupOf()).toEqual([null, null, null]); // the worker regroups them
@@ -61,6 +63,7 @@ test('a variant group becomes a hand-made set, and back', () => {
 	markVariants();
 	expect(groupOf()).toEqual([ids[0], ids[0], ids[0]]); // now one comic group
 	expect(searchMedia(parseQuery(''), true, 1).filter((m) => ids.includes(m.id)).map((m) => m.id)).toEqual([ids[0]]);
+	expect(kind()).toBe('set');
 
 	unmakeSet(setId);
 	expect(db.select().from(imageSet).where(eq(imageSet.id, setId)).get()).toBeUndefined();

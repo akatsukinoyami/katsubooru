@@ -3,9 +3,12 @@
 	import TagInput from '#lib/components/TagInput.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { enhance } from '$app/forms';
+	import { FRAMES, FRAME_MODES } from '#lib/frames.ts';
 
 	let { data, form } = $props();
 	let blacklist = $derived(data.blacklist);
+	let frame = $derived(data.frame);
+	const modeLabel = { off: 'Off', rating: 'Rating', type: 'Type' };
 </script>
 
 <form method="POST" use:enhance={() => ({ update }) => update({ reset: false })} class="card mx-auto mt-12 grid max-w-xl gap-3">
@@ -15,6 +18,24 @@
 		It is saved in this browser only.
 	</p>
 	<div class="flex"><TagInput bind:value={blacklist} name="blacklist" label="Blacklisted tags" placeholder="tag1 tag2" /></div>
+	<fieldset class="grid gap-2">
+		<legend class="mb-1 text-sm text-zinc-400">Thumbnail border in search shows:</legend>
+		<div class="flex flex-wrap gap-4">
+			{#each FRAME_MODES as m (m)}
+				<label class="flex cursor-pointer items-center gap-1.5"><input type="radio" name="frame" value={m} bind:group={frame} />{modeLabel[m]}</label>
+			{/each}
+		</div>
+		{#if frame !== 'off'}
+			<ul class="flex flex-wrap gap-3 text-sm" aria-label="Border colours">
+				{#each FRAMES[frame] as f (f.key)}
+					<li class="flex items-center gap-1.5">
+						<span class="inline-block size-4 rounded-sm border-2 bg-zinc-900 {f.cls === 'border-transparent' ? 'border-zinc-700 border-dashed' : f.cls}"></span>
+						{f.label}{f.cls === 'border-transparent' ? ' (no border)' : ''}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</fieldset>
 	<div class="flex items-center justify-end gap-3">
 		{#if form?.saved}<span role="status" class="text-sm text-green-400">Saved.</span>{/if}
 		<button class="btn"><Icon name="save" />Save</button>

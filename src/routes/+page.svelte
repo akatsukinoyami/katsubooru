@@ -1,12 +1,11 @@
 <script lang="ts">
 	import TagInput from '#lib/components/TagInput.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import { frameClass } from '#lib/frames.ts';
 
 	let { data } = $props();
 	let q = $derived(data.q);
 	const pageUrl = (p: number) => `?${new URLSearchParams({ q: data.q, page: String(p) })}`;
-	// Border colour shows the rating at a glance: none = general/sensitive.
-	const ring = { g: 'border-transparent', s: 'border-transparent', q: 'border-yellow-600', e: 'border-red-600' };
 </script>
 
 <form class="mb-3 flex items-center gap-2">
@@ -17,7 +16,7 @@
 {#if data.media.length}
 	<div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2">
 		{#each data.media as m (m.id)}
-			<a href="/media/{m.id}" class="flex aspect-square items-center justify-center rounded-md border-2 bg-zinc-900 {ring[m.rating]}">
+			<a href="/media/{m.id}" class="flex aspect-square items-center justify-center rounded-md border-2 bg-zinc-900 {frameClass(data.frame, m)}">
 				<img src="/thumb/{m.id}" alt="Media {m.id}" loading="lazy" class="max-h-full max-w-full" />
 			</a>
 		{/each}

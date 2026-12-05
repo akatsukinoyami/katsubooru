@@ -1,0 +1,1 @@
+CREATE INDEX `media_variant_of` ON `media` (`variant_of`);

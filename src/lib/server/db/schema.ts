@@ -63,7 +63,7 @@ export const media = sqliteTable(
 		variantOf: integer('variant_of'),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 	},
-	(t) => [index('media_md5').on(t.md5), index('media_rating').on(t.rating)]
+	(t) => [index('media_md5').on(t.md5), index('media_rating').on(t.rating), index('media_variant_of').on(t.variantOf)]
 );
 
 export const post = sqliteTable(

@@ -99,6 +99,13 @@
       "when": 1796420292082,
       "tag": "0013_worker_log",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796501792207,
+      "tag": "0014_media_variant_index",
+      "breakpoints": true
     }
   ]
 }
