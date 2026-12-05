@@ -15,7 +15,7 @@ export const mediaPath = (sha256: string, ext: string) =>
 	join(MEDIA_DIR, sha256.slice(0, 2), sha256.slice(2, 4), `${sha256}.${ext}`);
 export const thumbPath = (sha256: string) => join(THUMB_DIR, sha256.slice(0, 2), `${sha256}.jpg`);
 
-/** This one file is bad (wrong md5, ffmpeg cannot read it). Skip the post, the rest goes on. */
+/** This one file is bad (not a file, ffmpeg cannot read it). Skip the post, the rest goes on. */
 export class BadFile extends Error {}
 
 async function makeThumb(src: string, out: string) {
@@ -34,9 +34,12 @@ export async function fetchAndStore(src: SourceRow, p: SitePost) {
 	// shortcut: whole file in memory (videos can be ~100 MB). Stream to disk if memory becomes a problem.
 	const a = ADAPTERS[src.kind];
 	const res = await politeFetch(src.id, a.minIntervalMs, p.fileUrl, a.headers(src));
+	// A page instead of the file (e.g. hotlink protection, error page).
+	if (res.headers.get('content-type')?.startsWith('text/')) throw new BadFile(`post ${p.id}: the site sent a page, not the file`);
 	const bytes = new Uint8Array(await res.arrayBuffer());
 	const md5 = new Bun.CryptoHasher('md5').update(bytes).digest('hex');
-	if (md5 !== p.md5) throw new BadFile(`md5 mismatch for post ${p.id}: got ${md5}, site says ${p.md5}`);
+	// Gelbooru converts some videos and keeps the md5 of the upload. post.md5 keeps the site's md5, so dedupe still works.
+	if (md5 !== p.md5) console.log(`post ${p.id}: file md5 ${md5} differs from the site's ${p.md5} (converted by the site), kept`);
 	const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
 
 	const file = mediaPath(sha256, p.ext);

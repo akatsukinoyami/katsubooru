@@ -32,7 +32,7 @@ test('same file from two sites at the same time: one download, both posts linked
 	}
 });
 
-test('a file with the wrong md5 is skipped, not an error', async () => {
+test('a page instead of the file is skipped, not an error', async () => {
 	const server = Bun.serve({ port: 0, fetch: () => new Response('not the file') });
 	try {
 		const [site] = db.insert(source).values({ kind: 'gelbooru', name: 'ing3', baseUrl: 'https://i3' }).returning().all();
@@ -42,6 +42,23 @@ test('a file with the wrong md5 is skipped, not an error', async () => {
 		});
 		expect(res).toBe('skipped');
 		expect(db.select().from(post).where(eq(post.sourceId, site.id)).all()).toEqual([]);
+	} finally {
+		server.stop(true);
+	}
+});
+
+test('a file the site converted (other md5) is kept; the post keeps the site md5', async () => {
+	const p = Bun.spawn(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=32x32', '-frames:v', '1', '-f', 'mjpeg', '-']);
+	const bytes = new Uint8Array(await new Response(p.stdout).arrayBuffer());
+	const server = Bun.serve({ port: 0, fetch: () => new Response(bytes, { headers: { 'content-type': 'image/jpeg' } }) });
+	try {
+		const [site] = db.insert(source).values({ kind: 'gelbooru', name: 'ing4', baseUrl: 'https://i4' }).returning().all();
+		const res = await ingest(site, {
+			id: 8, md5: '1'.repeat(32), fileUrl: `http://localhost:${server.port}/f.jpg`, ext: 'jpg', width: 32, height: 32, size: 1,
+			rating: 'g', score: null, artistUrl: null, postedAt: null, parentId: null, tags: []
+		});
+		expect(res).toBe('new');
+		expect(db.select({ md5: post.md5 }).from(post).where(eq(post.sourceId, site.id)).get()!.md5).toBe('1'.repeat(32));
 	} finally {
 		server.stop(true);
 	}
