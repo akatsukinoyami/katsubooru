@@ -13,7 +13,6 @@ Then on the NAS, in `.env`: `TAGGER_URL=http://<this machine's IP>:8790`.
 
 - `GET /` → `{"model": ...}` (is it up?)
 - `POST /tag` with the file as the body → `{"tags": [{"name", "category", "score"}]}`.
-  `POST /tag?frames=8`: a video (or animated GIF) is tagged from 8 frames spread over it.
   Category: 0 general, 4 character, 9 rating. Tags below 0.2 are left out.
 - `MODEL` env: another WD v3 model, e.g. `SmilingWolf/wd-eva02-large-tagger-v3` (better, ~3× slower).
 

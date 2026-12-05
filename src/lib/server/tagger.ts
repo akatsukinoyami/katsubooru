@@ -1,7 +1,7 @@
 // Client of the tagger service (tagger/server.ts): Danbooru tags for a picture that came without tags.
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
-import { TAGGER_URL } from './config';
+import { FFMPEG_TIMEOUT_MS, TAGGER_URL } from './config';
 import { db, schema } from './db';
 import { mediaPath, recountTags } from './ingest';
 import type { Rating } from './db/schema';
@@ -16,15 +16,54 @@ export type AutoTag = { name: string; type: 'general' | 'character'; score: numb
 
 // Frames the tagger looks at in a video or GIF: about 5 s of model time on the Ryzen.
 const FRAMES = 8;
+type Scored = { name: string; category: number; score: number };
 
 /** Tags and rating the model sees. */
 export async function autoTags(m: { sha256: string; ext: string }): Promise<{ model: string; rating: Rating; tags: AutoTag[] }> {
 	const file = mediaPath(m.sha256, m.ext);
 	if (!existsSync(file)) throw new BadInput(`tagger: no file ${file}`);
-	const moving = ['mp4', 'webm', 'gif'].includes(m.ext);
-	const res = await fetch(`${TAGGER_URL}/tag${moving ? `?frames=${FRAMES}` : ''}`, { method: 'POST', body: Bun.file(file), signal: AbortSignal.timeout(10 * 60_000) });
-	const data = (await res.json()) as { model: string; tags?: { name: string; category: number; score: number }[]; error?: string };
+	if (!['mp4', 'webm', 'gif'].includes(m.ext)) return pick(await ask(Bun.file(file)));
+	// Frames are cut here: a few small PNGs go over the network, not the whole video.
+	const answers = [];
+	for (const png of await frames(file)) answers.push(await ask(png));
+	return pick({ model: answers[0].model, tags: secondBest(answers.map((a) => a.tags)) });
+}
+
+async function ask(body: Blob) {
+	const res = await fetch(`${TAGGER_URL}/tag`, { method: 'POST', body, signal: AbortSignal.timeout(120_000) });
+	const data = (await res.json()) as { model: string; tags?: Scored[]; error?: string };
 	if (!res.ok || !data.tags) throw new (res.status === 400 ? BadInput : Error)(`tagger: ${data.error ?? res.status}`);
+	return { model: data.model, tags: data.tags };
+}
+
+/** FRAMES frames spread over the video, as PNGs of model size. No length (a still GIF) = the first frame. */
+async function frames(file: string) {
+	const probe = Bun.spawn(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { stdout: 'pipe', timeout: FFMPEG_TIMEOUT_MS });
+	const len = Number(await new Response(probe.stdout).text()) || 0;
+	const out: Blob[] = [];
+	for (const at of len ? Array.from({ length: FRAMES }, (_, i) => (len * (i + 0.5)) / FRAMES) : [0]) {
+		// -ss before -i: a fast seek, only a few frames are decoded. One at a time: the NAS CPU is weak.
+		const p = Bun.spawn(['ffmpeg', '-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1',
+			'-vf', 'scale=448:448:force_original_aspect_ratio=decrease', '-f', 'image2pipe', '-c:v', 'png', '-'], { stdout: 'pipe', stderr: 'pipe', timeout: FFMPEG_TIMEOUT_MS });
+		const png = new Uint8Array(await new Response(p.stdout).arrayBuffer());
+		if ((await p.exited) !== 0 || !png.length) throw new BadInput(`ffmpeg: ${await new Response(p.stderr).text()}`);
+		out.push(new Blob([png]));
+	}
+	return out;
+}
+
+/**
+ * A tag's score is its 2nd best frame: two frames must agree, so one odd frame adds no junk,
+ * but a scene seen in 2+ frames counts. A tag missing in a frame scored below the server's floor there: 0.
+ */
+export function secondBest(frames: Scored[][]): Scored[] {
+	const all = new Map<string, { t: Scored; scores: number[] }>();
+	for (const f of frames) for (const t of f) (all.get(t.name) ?? all.set(t.name, { t, scores: [] }).get(t.name)!).scores.push(t.score);
+	const nth = frames.length > 1 ? 1 : 0;
+	return [...all.values()].map(({ t, scores }) => ({ ...t, score: scores.sort((a, b) => b - a)[nth] ?? 0 }));
+}
+
+function pick(data: { model: string; tags: Scored[] }): { model: string; rating: Rating; tags: AutoTag[] } {
 	const ratings = data.tags.filter((t) => t.category === 9).sort((a, b) => b.score - a.score);
 	return {
 		model: data.model,

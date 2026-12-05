@@ -61,3 +61,23 @@ test('a retag that drops a tag recounts it', () => {
 	recountTags(sql`${m.id}`, saveAutoTags(m.id, 'm', []));
 	expect(count()).toBe(0);
 });
+
+test('video: 8 frames cut here, each tag scored by its 2nd best frame', async () => {
+	let calls = 0;
+	// Frame 1 alone sees a ghost; frames 1 and 2 see a hat.
+	const server = Bun.serve({ port: 18790, fetch: () => { calls++; return Response.json({ model: 'm', tags: [
+		{ name: 'girl', category: 0, score: 0.9 },
+		...(calls <= 2 ? [{ name: 'hat', category: 0, score: calls === 1 ? 0.9 : 0.6 }] : []),
+		...(calls === 1 ? [{ name: 'ghost', category: 0, score: 0.99 }] : [])
+	] }); } });
+	try {
+		const sha256 = '12'.repeat(32);
+		mkdirSync(dirname(mediaPath(sha256, 'mp4')), { recursive: true });
+		await Bun.spawn(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=64x48:duration=2', mediaPath(sha256, 'mp4')]).exited;
+		const r = await autoTags({ sha256, ext: 'mp4' });
+		expect(calls).toBe(8);
+		expect(r.tags.map((t) => [t.name, t.score])).toEqual([['girl', 0.9], ['hat', 0.6]]);
+	} finally {
+		server.stop(true);
+	}
+});
