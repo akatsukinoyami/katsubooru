@@ -148,6 +148,13 @@
       "when": 1796595508004,
       "tag": "0020_note_ocr",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796595735623,
+      "tag": "0021_note_translation",
+      "breakpoints": true
     }
   ]
 }

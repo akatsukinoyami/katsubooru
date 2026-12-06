@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { db, schema } from './db';
 import { mediaPath } from './ingest';
-import { translateMedia } from './translate';
+import { translateMedia, translateNotes } from './translate';
 
 const { source, media, post, note } = schema;
 const realFetch = globalThis.fetch;
@@ -38,10 +38,18 @@ test('OCR text is translated into notes; translating again replaces only our not
 	}
 	expect(asked[0]).toBe('?w=900&h=1200');
 	expect(JSON.parse(JSON.parse(sent).messages[1].content)).toEqual({ lines: ['今日は雨だね。', 'ううん'] });
-	const notes = db.select({ body: note.body, ocr: note.ocr }).from(note).where(eq(note.postId, p.id)).all();
+	// Site notes: only their text goes out (HTML removed); our OCR notes are left alone.
+	globalThis.fetch = (async (_: unknown, init?: RequestInit) => {
+		sent = String(init?.body);
+		return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: ['заметка сайта'] }) } }] });
+	}) as typeof fetch;
+	db.update(note).set({ body: 'site<br>note' }).where(eq(note.ocr, false)).run();
+	expect(await translateNotes(m.id, 'ru')).toBe(1);
+	expect(JSON.parse(JSON.parse(sent).messages[1].content)).toEqual({ lines: ['site\nnote'] });
+	const notes = db.select({ body: note.body, ocr: note.ocr, translation: note.translation }).from(note).where(eq(note.postId, p.id)).all();
 	expect(notes).toEqual([
-		{ body: 'site note', ocr: false },
-		{ body: 'Дождь сегодня.\n今日は雨だね。', ocr: true },
-		{ body: 'Не-а\nううん', ocr: true }
+		{ body: 'site<br>note', ocr: false, translation: 'заметка сайта' },
+		{ body: 'Дождь сегодня.\n今日は雨だね。', ocr: true, translation: null },
+		{ body: 'Не-а\nううん', ocr: true, translation: null }
 	]);
 });

@@ -221,7 +221,14 @@
 						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
 					</button>
 					{/if}
-					{#if data.canTranslate && !editNotes}
+					{#if data.canTranslateNotes && !editNotes && data.notes.some((n) => !n.ocr)}
+						{@const again = data.notes.some((n) => n.translated)}
+						<form method="POST" action="?/translateNotes" class="contents" use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
+							<button class="btn btn-ghost btn-sm" disabled={translating} title={t('Translate the text of the site notes into your language')}>
+								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate notes again') : t('Translate notes')}
+							</button>
+						</form>
+					{:else if data.canTranslate && !editNotes}
 						{@const again = data.notes.some((n) => n.ocr)}
 						<form method="POST" action="?/translate" class="contents" use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
 							<button class="btn btn-ghost btn-sm" disabled={translating}

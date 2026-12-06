@@ -8,7 +8,8 @@ import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts'
 import { NOTES_COOKIE, noteText, parseNotesMode } from '#lib/text.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
 import { retagMedia } from '#lib/server/tagger.ts';
-import { canTranslate, translateMedia } from '#lib/server/translate.ts';
+import { canTranslate, translateMedia, translateNotes } from '#lib/server/translate.ts';
+import { DEEPSEEK_API_KEY } from '#lib/server/config.ts';
 import { msg } from '#lib/i18n.ts';
 
 const { post, source, note } = schema;
@@ -37,8 +38,8 @@ export const load = ({ params, locals, cookies }) => {
 		{ title: p.commentTitle, body: p.commentBody, titleEn: p.commentTitleEn, bodyEn: p.commentBodyEn }
 	])).values()];
 	const notes = rows.length
-		? db.select({ id: note.id, ocr: note.ocr, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
-			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map((n) => ({ ...n, body: noteText(n.body) }))
+		? db.select({ id: note.id, ocr: note.ocr, translation: note.translation, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
+			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map(({ translation, ...n }) => ({ ...n, translated: !!translation, body: translation ?? noteText(n.body) }))
 		: [];
 	// Where each tag comes from: the sites, or a model with its score.
 	const tags = db.all<{ name: string; type: string; count: number; sources: string; site: number }>(sql`
@@ -74,7 +75,8 @@ export const load = ({ params, locals, cookies }) => {
 		canFetch: can(locals, 'sets.edit'),
 		canEditNotes: can(locals, 'notes.edit'),
 		canSuggest: !!TAGGER_URL && can(locals, 'media.retag'),
-		canTranslate: canTranslate(media.ext) && can(locals, 'notes.edit')
+		canTranslate: canTranslate(media.ext) && can(locals, 'notes.edit'),
+		canTranslateNotes: !!DEEPSEEK_API_KEY && can(locals, 'notes.edit')
 	};
 };
 
@@ -113,6 +115,17 @@ export const actions = {
 			return { translated: await translateMedia(m, locals.lang) };
 		} catch (e) {
 			console.error(`translate media ${m.id}:`, e);
+			return fail(502, { error: msg('Translation failed: {e}'), vars: { e: e instanceof Error ? e.message : String(e) } });
+		}
+	},
+	translateNotes: async ({ params, locals }) => {
+		if (!DEEPSEEK_API_KEY) error(404, 'Not found');
+		need(locals, 'notes.edit');
+		const m = viewableMedia(params.id, locals);
+		try {
+			return { translated: await translateNotes(m.id, locals.lang) };
+		} catch (e) {
+			console.error(`translate notes of media ${m.id}:`, e);
 			return fail(502, { error: msg('Translation failed: {e}'), vars: { e: e instanceof Error ? e.message : String(e) } });
 		}
 	},

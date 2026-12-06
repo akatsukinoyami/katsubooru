@@ -5,6 +5,7 @@ import { DEEPSEEK_API_KEY, DEEPSEEK_MODEL, TAGGER_URL } from './config';
 import { db, schema } from './db';
 import { mediaPath } from './ingest';
 import type { Lang } from '../i18n';
+import { noteText } from '../text';
 import { STILL } from './sets';
 
 const { note, post } = schema;
@@ -28,6 +29,16 @@ export async function translateMedia(m: { id: number; sha256: string; ext: strin
 	return done.length;
 }
 
+/** Site notes (e.g. Danbooru's English) into the viewer's language. Text only, no OCR. Returns the number translated. */
+export async function translateNotes(mediaId: number, lang: Lang) {
+	const notes = db.select({ id: note.id, body: note.body }).from(note).innerJoin(post, eq(post.id, note.postId))
+		.where(and(eq(post.mediaId, mediaId), eq(note.ocr, false))).orderBy(note.id).all();
+	if (!notes.length) return 0;
+	const done = await deepseek(notes.map((n) => noteText(n.body)), lang);
+	db.transaction((tx) => notes.forEach((n, i) => tx.update(note).set({ translation: done[i] }).where(eq(note.id, n.id)).run()), { behavior: 'immediate' });
+	return notes.length;
+}
+
 /** One request for the whole page: the lines give each other context (who speaks, what "it" is). */
 async function deepseek(lines: string[], lang: Lang): Promise<string[]> {
 	const res = await fetch('https://api.deepseek.com/chat/completions', {
@@ -39,7 +50,7 @@ async function deepseek(lines: string[], lang: Lang): Promise<string[]> {
 			response_format: { type: 'json_object' },
 			temperature: 1.3, // DeepSeek's advice for translation
 			messages: [
-				{ role: 'system', content: `You translate speech bubbles of one manga or illustration page into ${LANGS_EN[lang]}. The text was read by OCR and can have small errors. Keep the tone. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count.` },
+				{ role: 'system', content: `You translate the text of one manga or illustration page (speech bubbles, notes) into ${LANGS_EN[lang]}. OCR text can have small errors. Keep the tone. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count.` },
 				{ role: 'user', content: JSON.stringify({ lines }) }
 			]
 		})

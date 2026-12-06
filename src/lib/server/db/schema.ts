@@ -162,7 +162,9 @@ export const note = sqliteTable(
 		height: integer('height').notNull(),
 		body: text('body').notNull(),
 		// Ours: read by OCR and translated (translate.ts), not from the site. "Translate again" replaces only these.
-		ocr: integer('ocr', { mode: 'boolean' }).notNull().default(false)
+		ocr: integer('ocr', { mode: 'boolean' }).notNull().default(false),
+		// A site note's text in the viewer's language (DeepSeek, "Translate notes"). Shown instead of body.
+		translation: text('translation')
 	},
 	(t) => [index('note_post').on(t.postId)]
 );
