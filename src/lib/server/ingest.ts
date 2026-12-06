@@ -166,9 +166,8 @@ const tagMedia = sql`SELECT p.media_id FROM post_tag pt JOIN post p ON p.id = pt
  */
 export function recountTags(mediaIds?: SQL, tagIds: number[] = []) {
 	db.run(sql`
-		UPDATE tag SET
-			media_count = (SELECT count(*) FROM media m WHERE m.id IN (${tagMedia})),
-			safe_count = (SELECT count(*) FROM media m WHERE m.id IN (${tagMedia}) AND m.rating = 'g')
+		UPDATE tag SET (media_count, safe_count) =
+			(SELECT count(*), coalesce(sum(m.rating = 'g'), 0) FROM media m WHERE m.id IN (${tagMedia}))
 		${mediaIds ? sql`WHERE id IN (SELECT pt.tag_id FROM post_tag pt JOIN post p ON p.id = pt.post_id WHERE p.media_id IN (${mediaIds})
 			UNION SELECT tag_id FROM auto_tag WHERE media_id IN (${mediaIds})
 			UNION SELECT value FROM json_each(${JSON.stringify(tagIds)}))` : sql``}

@@ -130,7 +130,7 @@ const loop = (name: string, step: () => unknown) => (async () => {
 })();
 
 console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
-if (TAGGER_URL) loop('tagger', () => tagMedia((id) => doing('tagger', `media ${id}`)));
+if (TAGGER_URL) loop('tagger', () => tagMedia((what) => doing('tagger', what)));
 else console.log('tagger: off, TAGGER_URL is empty');
 // Admin requests (download again, missing set pages) need not wait for long subscription checks.
 loop('repair & sets', async () => {

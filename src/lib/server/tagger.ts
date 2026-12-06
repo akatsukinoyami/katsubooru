@@ -99,7 +99,7 @@ const BUDGET_MS = 10 * 60_000;
  * Worker loop: model tags for media not tagged by the current model yet. Stops after BUDGET_MS, so tag counts
  * get updated now and then; the next run goes on from there. The tagger is down: try again next loop. Ratings stay from the sites.
  */
-export async function tagMedia(onMedia?: (id: number) => void) {
+export async function tagMedia(onStep?: (what: string) => void) {
 	if (!TAGGER_URL) return;
 	let model: string;
 	try {
@@ -120,7 +120,7 @@ export async function tagMedia(onMedia?: (id: number) => void) {
 				if (Date.now() > end) break;
 				let tags: AutoTag[] = [];
 				let by = '';
-				onMedia?.(m.id);
+				onStep?.(`media ${m.id}`);
 				try {
 					({ model: by, tags } = await autoTags(m));
 				} catch (e) {
@@ -135,6 +135,8 @@ export async function tagMedia(onMedia?: (id: number) => void) {
 		console.error('tagger:', e instanceof Error ? e.message : e);
 	}
 	if (!done.length) return;
+	// Sync SQL: the worker does nothing else until it ends. Long for tags like 1girl.
+	onStep?.(`tag counts of ${done.length} media`);
 	recountTags(sql.join(done.map((id) => sql`${id}`), sql`, `), lost);
 	console.log(`tagger: tagged ${done.length} media`);
 }
