@@ -1,6 +1,6 @@
 // Background worker: checks every subscription on every enabled source, downloads new posts.
 // Run: bun src/worker.ts
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { format } from 'node:util';
 import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS, TAGGER_URL, WORKER_PORT } from './lib/server/config';
@@ -9,11 +9,9 @@ import { ingest, lastPostId, mediaSince, recountTagsInParts } from './lib/server
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
 import { fetchMissingPages, hashMedia, markVariants, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
-import { querySize } from './lib/server/search';
-import { parseQuery } from './lib/query';
 import { HttpError } from './lib/server/sources/http';
 import { ratingFilter, siteRatings } from './lib/rating';
-import { saveAliasPairs, siteTags } from './lib/server/aliases';
+import { siteTags } from './lib/server/aliases';
 import { tagMedia } from './lib/server/tagger';
 
 const { source, subscription, subState, log } = schema;
@@ -105,12 +103,13 @@ async function check({ sub, src, state }: Check) {
 	doing(key, null);
 }
 
-/** Size of each subscription. After new downloads, else only the ones not counted yet (new or edited). */
-function countSizes(all: boolean) {
-	const subs = db.select({ id: subscription.id, query: subscription.query }).from(subscription)
-		.where(all ? undefined : isNull(subscription.bytes)).all();
-	for (const s of subs) db.update(subscription).set({ bytes: querySize(parseQuery(s.query)) }).where(eq(subscription.id, s.id)).run();
-}
+// Alias pairs and subscription sizes, in another thread (heavyThread.ts). One job at a time: only the subscriptions loop asks.
+const heavy = new Worker(new URL('./heavyThread.ts', import.meta.url));
+type HeavyDone = { aliasMs: number; sizesMs: number; subs: number; error?: string };
+const runHeavy = (job: { aliasPairs: boolean; allSizes: boolean }) => new Promise<HeavyDone>((ok, fail) => {
+	heavy.onmessage = ({ data }: MessageEvent<HeavyDone>) => (data.error ? fail(new Error(data.error)) : ok(data));
+	heavy.postMessage(job);
+});
 
 /**
  * Runs step every LOOP_MS after it ends. Loops run at the same time: while one waits for a site or the tagger,
@@ -160,9 +159,10 @@ await loop('subscriptions', async () => {
 	await Promise.all([...Map.groupBy(due, (c) => c.src.id).values()].map(async (checks) => {
 		for (const c of checks) await check(c);
 	}));
-	doing('subscriptions', 'tag counts, alias pairs, sizes');
+	doing('subscriptions', 'tag counts');
 	if (due.length) await recountTagsInParts(mediaSince(since));
-	if (due.length || !existsSync(ALIAS_PAIRS_PATH)) saveAliasPairs();
-	countSizes(due.length > 0);
+	doing('subscriptions', 'alias pairs and sizes (other thread)');
+	const h = await runHeavy({ aliasPairs: due.length > 0 || !existsSync(ALIAS_PAIRS_PATH), allSizes: due.length > 0 });
+	if (h.aliasMs + h.sizesMs > 10_000) console.log(`subscriptions: alias pairs ${Math.round(h.aliasMs / 1000)} s, sizes of ${h.subs} subscriptions ${Math.round(h.sizesMs / 1000)} s`);
 	db.run(sql`DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ${LOG_KEEP}`);
 });
