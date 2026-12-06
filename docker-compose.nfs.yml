@@ -1,0 +1,14 @@
+# For a mini PC: the DB and thumbs stay on its SSD (./data), the media files come from the NAS over NFS.
+# Use: docker compose -f docker-compose.yml -f docker-compose.nfs.yml up -d --build
+# .env needs NAS_IP (e.g. 192.168.1.10) and NAS_MEDIA (the NFS path, e.g. /volume1/docker/katsubooru/data/media).
+services:
+  web:
+    volumes: ['./data:/app/data', 'media:/app/data/media']
+  worker:
+    volumes: ['./data:/app/data', 'media:/app/data/media']
+volumes:
+  media:
+    driver_opts:
+      type: nfs
+      o: addr=${NAS_IP},rw,nfsvers=4.1,hard
+      device: ':${NAS_MEDIA}'
