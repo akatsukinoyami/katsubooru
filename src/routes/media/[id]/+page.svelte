@@ -63,8 +63,8 @@
 
 <svelte:window {onkeydown} />
 
-<div class="flex flex-col-reverse gap-6 md:flex-row">
-	<aside class="shrink-0 md:w-64">
+<div class="flex flex-col-reverse gap-6 desk:flex-row">
+	<aside class="shrink-0 desk:w-64">
 		<div class="flex items-center justify-between">
 			<h2>{t('Tags')}</h2>
 			{#if data.canSuggest}
@@ -95,10 +95,10 @@
 		{#if isVideo}
 			<!-- Edge to edge on narrow screens (tags are below then): undo the page padding. -->
 			<!-- svelte-ignore a11y_media_has_caption -->
-			<video src="/file/{m.id}" controls loop style:--max-h={maxH} class="-mx-4 -mt-3 max-h-[90vh] max-w-[calc(100%+2rem)] md:m-0 md:max-h-(--max-h) md:max-w-full"></video>
+			<video src="/file/{m.id}" controls loop style:--max-h={maxH} class="-mx-4 -mt-3 max-h-[90vh] max-w-[calc(100%+2rem)] desk:m-0 desk:max-h-(--max-h) desk:max-w-full"></video>
 		{:else}
-			<div class="relative -mx-4 -mt-3 inline-block md:m-0">
-				<a href="/file/{m.id}"><img src="/file/{m.id}" alt={t('Media {id}', { id: m.id })} style:--max-h={maxH} class="block max-h-[90vh] max-w-full md:max-h-(--max-h)" /></a>
+			<div class="relative -mx-4 -mt-3 inline-block desk:m-0">
+				<a href="/file/{m.id}"><img src="/file/{m.id}" alt={t('Media {id}', { id: m.id })} style:--max-h={maxH} class="block max-h-[90vh] max-w-full desk:max-h-(--max-h)" /></a>
 				<!-- Touch screens: a tap on either side of the image goes forward. Back is the buttons only. -->
 				{#if next}
 					<a href="/media/{next}" class="absolute inset-y-0 left-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>

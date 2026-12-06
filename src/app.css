@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Wide screen with a mouse. Touch screens (tablets too, also in landscape) get the phone layout: tags under the picture. */
+@custom-variant desk (@media (min-width: 64rem) and (pointer: fine));
+
 /* Look copied from PerlicaGovernor/web/src/app.css: dark, dense, chrome-less buttons.
    Only the classes this app uses. Keep both in step by hand. */
 
