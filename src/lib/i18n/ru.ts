@@ -228,4 +228,6 @@ export default {
 	'Save note changes': 'Сохранить правки заметок',
 	'Save ({n})': 'Сохранить ({n})',
 	'Drop {n} unsaved note changes?': 'Выбросить несохранённые правки заметок ({n})?',
+	'First page': 'Первая страница',
+	'Last page ({n})': 'Последняя страница ({n})',
 } satisfies Record<string, string>;

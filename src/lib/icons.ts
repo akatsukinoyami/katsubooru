@@ -2,7 +2,7 @@
 // Use <Icon name="search" /> instead of importing from @mdi/js.
 import {
 	mdiMagnify, mdiCog, mdiApplicationCogOutline, mdiLogin, mdiLogout, mdiPlus, mdiTrashCanOutline, mdiReload,
-	mdiPause, mdiPlay, mdiContentSave, mdiArrowLeft, mdiChevronLeft, mdiChevronRight,
+	mdiPause, mdiPlay, mdiContentSave, mdiArrowLeft, mdiChevronLeft, mdiChevronRight, mdiChevronDoubleLeft, mdiChevronDoubleRight,
 	mdiDownload, mdiOpenInNew, mdiPostOutline, mdiBookOpenPageVariantOutline, mdiPencil, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle, mdiTagMultipleOutline, mdiClose, mdiStar, mdiStarOutline, mdiInformationOutline, mdiAutoFix, mdiTextBoxOutline, mdiAccountMultipleOutline, mdiKeyVariant, mdiBellOutline
 } from '@mdi/js';
 
@@ -23,6 +23,8 @@ export const ICONS = {
 	back: mdiArrowLeft,
 	prev: mdiChevronLeft,
 	next: mdiChevronRight,
+	first: mdiChevronDoubleLeft,
+	last: mdiChevronDoubleRight,
 	edit: mdiPencil,
 	download: mdiDownload,
 	external: mdiOpenInNew,
