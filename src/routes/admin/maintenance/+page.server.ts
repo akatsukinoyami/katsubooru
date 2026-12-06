@@ -4,6 +4,7 @@ import { deleteMedia, scan } from '#lib/server/maintenance.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
 
 export const load = async () => ({
+	title: 'Maintenance',
 	...scan(),
 	tagger: !!TAGGER_URL,
 	untagged: await db.$count(schema.media, isNull(schema.media.taggedWith)),

@@ -3,7 +3,7 @@ import { badAccount, checkLogin, hasUsers, makeFirstAdmin, SESSION_COOKIE, SESSI
 import { ADMIN_PASSWORD } from '#lib/server/config.ts';
 
 // No account yet: this page makes the first one (admin) instead of logging in.
-export const load = () => ({ setup: !hasUsers(), needKey: ADMIN_PASSWORD !== '' });
+export const load = () => ({ title: 'Log in', setup: !hasUsers(), needKey: ADMIN_PASSWORD !== '' });
 
 function logIn(cookies: Cookies, url: URL, userId: number): never {
 	cookies.set(SESSION_COOKIE, startSession(userId), {

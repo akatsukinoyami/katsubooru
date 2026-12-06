@@ -8,6 +8,7 @@ import { canManage, ROLES, type AccountRole } from '#lib/server/perms.ts';
 const { user } = schema;
 
 export const load = ({ locals }) => ({
+	title: 'Users',
 	users: db.select({ id: user.id, name: user.name, role: user.role, createdAt: user.createdAt }).from(user).orderBy(user.name).all()
 		.map((u) => ({ ...u, editable: u.id !== locals.user!.id && canManage(locals, u.role) })),
 	me: locals.user!.id,

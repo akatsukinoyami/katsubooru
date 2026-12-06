@@ -65,6 +65,7 @@ export const load = ({ params, locals }) => {
 	// CG comics: pages share one background, so pHash finds them "close". A page of the same set is not a variant.
 	const variants = variantsOf(media, unsafe, blacklist);
 	return {
+		title: `Media ${media.id}`,
 		media, sources, tags, commentary, notes, sets,
 		variants: keep(variants, media.id, inSets),
 		canFetch: can(locals, 'sets.edit'),

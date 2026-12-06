@@ -10,5 +10,5 @@ export const load = ({ url, locals, cookies }) => {
 	// Blacklisted tags are hidden in SQL, so every page is still full.
 	query.exclude.push(...locals.blacklist);
 	const rows = searchMedia(query, can(locals, 'media.unsafe'), page);
-	return { q, page, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media: rows.slice(0, PAGE_SIZE), hasNext: rows.length > PAGE_SIZE };
+	return { title: q || undefined, q, page, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media: rows.slice(0, PAGE_SIZE), hasNext: rows.length > PAGE_SIZE };
 };

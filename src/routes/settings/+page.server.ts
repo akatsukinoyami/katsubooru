@@ -6,6 +6,7 @@ import { badAccount, checkLogin, SESSION_COOKIE, setPassword } from '#lib/server
 import { db, schema } from '#lib/server/db/index.ts';
 
 export const load = ({ cookies, locals }) => ({
+	title: 'Settings',
 	blacklist: locals.blacklist.join(' '),
 	frame: parseFrameMode(cookies.get(FRAME_COOKIE))
 });

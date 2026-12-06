@@ -6,6 +6,7 @@ import { db, schema } from '#lib/server/db/index.ts';
 const { tagAlias } = schema;
 
 export const load = () => ({
+	title: 'Tags',
 	aliases: db.select().from(tagAlias).orderBy(tagAlias.target, tagAlias.name).all(),
 	suggestions: aliasSuggestions()
 });

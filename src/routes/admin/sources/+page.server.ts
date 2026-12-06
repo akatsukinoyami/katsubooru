@@ -6,6 +6,7 @@ import { ADAPTERS } from '#lib/server/sources/index.ts';
 const { source } = schema;
 
 export const load = () => ({
+	title: 'Sources',
 	// API keys never go to the browser, only whether one is set.
 	sources: db.select().from(source).all().map(({ apiKey, ...s }) => ({ ...s, hasKey: !!apiKey })),
 	kinds: Object.keys(ADAPTERS),

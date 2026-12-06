@@ -18,6 +18,7 @@ export const load = ({ url }) => {
 	const p = url.searchParams.get('sort');
 	const sort: Sort = p === 'date' || p === 'stars' ? p : 'name';
 	return {
+		title: 'Admin',
 		sort,
 		subscriptions: db.select().from(subscription).orderBy(...SORTS[sort]).all(),
 	states: db.all<{ subscriptionId: number; sourceId: number; source: string; maxSeenId: number; lastCheckAt: number | null; lastError: string | null; enabled: number }>(sql`
