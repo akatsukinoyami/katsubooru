@@ -11,7 +11,8 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>KatsuBooru</title>
+	<!-- The only <title>: one per page leaves the old text after client navigation. Pages give `title` in their data. -->
+	<title>{page.data.title ? `${page.data.title} · KatsuBooru` : 'KatsuBooru'}</title>
 </svelte:head>
 
 <header class="sticky top-0 z-20 flex items-center gap-1 border-b border-zinc-800 bg-zinc-900 px-4 py-2">

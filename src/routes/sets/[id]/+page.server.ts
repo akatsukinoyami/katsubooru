@@ -19,7 +19,7 @@ export const load = ({ params, locals }) => {
 		.map(({ ss, src }) => ss.sourceSetId < 0
 			? { site: 'by hand', title: ss.title, url: undefined, handMade: true }
 			: { site: src.name, title: ss.title, url: ADAPTERS[src.kind].poolUrl?.(src, ss.sourceSetId), handMade: false });
-	return { set, pools, items, canFetch: can(locals, 'sets.edit') };
+	return { title: set.title, set, pools, items, canFetch: can(locals, 'sets.edit') };
 };
 
 export const actions = {

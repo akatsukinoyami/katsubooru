@@ -2,8 +2,6 @@
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Sets · KatsuBooru</title></svelte:head>
-
 {#if data.sets.length}
 	<div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
 		{#each data.sets as s (s.id)}

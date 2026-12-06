@@ -9,6 +9,7 @@ export const load = ({ locals }) => {
 	// shortcut: pages read per set and no paging. Fine for hundreds of sets; page it in SQL when it gets slow.
 	const sets = db.select().from(schema.imageSet).orderBy(desc(schema.imageSet.id)).all();
 	return {
+		title: 'Sets',
 		sets: sets.map((s) => {
 			const items = setItems(s.id, unsafe, blacklist);
 			const cover = items.find((i) => i.state === 'ok')?.mediaId;

@@ -5,8 +5,6 @@
 	let { data } = $props();
 </script>
 
-<svelte:head><title>{data.set.title} · KatsuBooru</title></svelte:head>
-
 <h1>{data.set.title}</h1>
 <div class="mb-3 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
 	{data.items.length} pages
