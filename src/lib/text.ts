@@ -15,3 +15,13 @@ export function linkParts(text: string): { text: string; href?: string }[] {
 	const clean = text.replace(/<(https?:\/\/[^>\s]+)>/g, '$1').replace(/"[^"\n]+":(https?:\/\/\S+)/g, '$1');
 	return clean.split(/(https?:\/\/[^\s<>"]+)/).filter(Boolean).map((t) => (/^https?:\/\//.test(t) ? { text: t, href: t } : { text: t }));
 }
+
+// Russian ЙЦУКЕН keys and the US keys at the same place.
+const RU = 'йцукенгшщзхъфывапролджэячсмитьбюё';
+const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+
+/** Text typed on the Russian layout by mistake, as the US layout would type it: "сфе" → "cat". undefined when nothing changes. */
+export function fromRussianLayout(s: string) {
+	const out = s.replace(/[а-яё]/g, (c) => EN[RU.indexOf(c)]);
+	return out === s ? undefined : out;
+}
