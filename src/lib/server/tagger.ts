@@ -99,7 +99,7 @@ const BUDGET_MS = 10 * 60_000;
  * Worker loop: model tags for media not tagged by the current model yet. Stops after BUDGET_MS, so tag counts
  * get updated now and then; the next run goes on from there. The tagger is down: try again next loop. Ratings stay from the sites.
  */
-export async function tagMedia() {
+export async function tagMedia(onMedia?: (id: number) => void) {
 	if (!TAGGER_URL) return;
 	let model: string;
 	try {
@@ -120,6 +120,7 @@ export async function tagMedia() {
 				if (Date.now() > end) break;
 				let tags: AutoTag[] = [];
 				let by = '';
+				onMedia?.(m.id);
 				try {
 					({ model: by, tags } = await autoTags(m));
 				} catch (e) {

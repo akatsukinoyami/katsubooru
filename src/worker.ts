@@ -3,7 +3,8 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { format } from 'node:util';
-import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS } from './lib/server/config';
+import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS, TAGGER_URL, WORKER_PORT } from './lib/server/config';
+import type { WorkerStatus } from './lib/server/workerStatus';
 import { db, schema } from './lib/server/db';
 import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
@@ -30,6 +31,18 @@ for (const [fn, level] of [['log', 'info'], ['warn', 'info'], ['error', 'error']
 		try { db.insert(log).values({ level, text: format(...args) }).run(); } catch { /* the log must never stop the worker */ }
 	};
 }
+
+// What each loop does now, for the admin log page (workerStatus.ts).
+const now = new Map<string, { doing: string; since: number }>();
+const doing = (name: string, what: string) => now.set(name, { doing: what, since: Date.now() });
+const started = Date.now();
+Bun.serve({
+	port: WORKER_PORT,
+	fetch: () => Response.json({
+		upMs: Date.now() - started,
+		loops: [...now].map(([name, l]) => ({ name, doing: l.doing, ms: Date.now() - l.since }))
+	} satisfies WorkerStatus)
+});
 
 /** Make sure every (enabled subscription, enabled source) pair has a state row. */
 function ensureStates() {
@@ -69,9 +82,11 @@ async function check({ sub, src, state }: Check) {
 	const adapter = ADAPTERS[src.kind];
 	const query = siteTags(src.id, siteRatings(sub.query, adapter.ratingWords ?? {}));
 	const allowed = ratingFilter(sub.query);
+	const key = `subscriptions: ${src.name}`;
 	console.log(`[${src.name}] "${sub.query}": checking posts after id ${after}`);
 	try {
 		for (;;) {
+			doing(key, `"${sub.query}": posts after id ${after}`);
 			const { posts, lastId } = await adapter.fetchAfter(src, query, after);
 			if (lastId === after) break;
 			// Oldest first, so a crash never skips a post.
@@ -91,6 +106,7 @@ async function check({ sub, src, state }: Check) {
 		console.error(`[${src.name}] "${sub.query}":`, e);
 	}
 	console.log(`[${src.name}] "${sub.query}": ${JSON.stringify(stats)}, max id ${after}`);
+	now.delete(key);
 }
 
 /** Size of each subscription. After new downloads, else only the ones not counted yet (new or edited). */
@@ -107,24 +123,26 @@ function countSizes(all: boolean) {
 const loop = (name: string, step: () => unknown) => (async () => {
 	for (;;) {
 		try {
+			doing(name, 'working');
 			await step();
 		} catch (e) {
 			console.error(`${name}:`, e);
 		}
+		doing(name, 'sleeping');
 		await Bun.sleep(LOOP_MS);
 	}
 })();
 
 console.log(`worker started, check interval ${CHECK_INTERVAL_HOURS} h`);
-loop('tagger', tagMedia);
+if (TAGGER_URL) loop('tagger', () => tagMedia((id) => doing('tagger', `media ${id}`)));
+else console.log('tagger: off, TAGGER_URL is empty');
 // Admin requests (download again, missing set pages) need not wait for long subscription checks.
 loop('repair & sets', async () => {
-	await repairQueued();
-	await backfillMeta();
-	await hashMedia();
-	await syncPools();
-	markVariants();
-	await fetchMissingPages();
+	const steps = { repairQueued, backfillMeta, hashMedia, syncPools, markVariants, fetchMissingPages };
+	for (const [what, step] of Object.entries(steps)) {
+		doing('repair & sets', what);
+		await step();
+	}
 });
 // True after the "nothing to do" line, so an idle worker writes it once, not every minute.
 let idleSaid = false;

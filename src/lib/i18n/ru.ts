@@ -214,5 +214,8 @@ export default {
 	'Saved.': 'Сохранено.',
 	'Current password': 'Текущий пароль',
 	'Password changed. Other browsers are logged out.': 'Пароль изменён. Другие браузеры вышли из аккаунта.',
-	'Change password': 'Сменить пароль'
+	'Change password': 'Сменить пароль',
+	Now: 'Сейчас',
+	'The worker does not answer: it is off, restarting, or hung.': 'Воркер не отвечает: он выключен, перезапускается или завис.',
+	'The worker answers. Running for {d}.': 'Воркер отвечает. Работает уже {d}.'
 } satisfies Record<string, string>;

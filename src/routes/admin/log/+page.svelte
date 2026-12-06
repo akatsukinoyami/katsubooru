@@ -3,6 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 
 	let { data } = $props();
+	const dur = (ms: number) => { const m = Math.floor(ms / 60_000); return m < 1 ? `${Math.floor(ms / 1000)} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 	const tab = (on: boolean) => `btn btn-sm ${on ? 'bg-zinc-800 text-zinc-100' : 'btn-ghost'}`;
 </script>
 
@@ -13,6 +14,18 @@
 	<a href="/admin/log" class={tab(!data.errors)} aria-current={!data.errors ? 'page' : undefined}>{t('All')}</a>
 	<a href="/admin/log?errors" class={tab(data.errors)} aria-current={data.errors ? 'page' : undefined}>{t('Errors')}</a>
 </div>
+<h2>{t('Now')}</h2>
+{#if !data.worker}
+	<p role="alert" class="mb-4 text-sm text-red-400">{t('The worker does not answer: it is off, restarting, or hung.')}</p>
+{:else}
+	<p class="mb-1 text-sm text-zinc-400">{t('The worker answers. Running for {d}.', { d: dur(data.worker.upMs) })}</p>
+	<ul class="mb-4 grid gap-1 font-mono text-xs text-zinc-300">
+		{#each data.worker.loops as l (l.name)}
+			<li><span class="text-zinc-500">{l.name}:</span> {l.doing} <span class="text-zinc-500">({dur(l.ms)})</span></li>
+		{/each}
+	</ul>
+{/if}
+<h2>{t('Log')}</h2>
 <p class="mb-2 text-sm text-zinc-500">{t('Newest first, last 500 lines.')}</p>
 {#if !data.lines.length}
 	<p class="text-sm text-zinc-400">{t('Nothing yet.')}</p>

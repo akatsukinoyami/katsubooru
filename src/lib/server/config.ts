@@ -13,3 +13,6 @@ export const USER_AGENT = 'KatsuBooru/0.1';
 export const FFMPEG_TIMEOUT_MS = 2 * 60_000;
 // Tagger service (tagger/ folder), e.g. http://192.168.1.20:8790. Empty = no automatic tags.
 export const TAGGER_URL = (process.env.TAGGER_URL ?? '').replace(/\/$/, '');
+// The worker answers "what are you doing" here (worker.ts). Docker network only: the port is not published.
+export const WORKER_PORT = 6768;
+export const WORKER_URL = (process.env.WORKER_URL ?? `http://worker:${WORKER_PORT}`).replace(/\/$/, '');
