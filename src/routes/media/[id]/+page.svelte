@@ -8,6 +8,7 @@
 	import MissingPages from '#lib/components/MissingPages.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
+	import { burnNotes, shareFile } from '#lib/burnNotes.ts';
 
 	let { data, form } = $props();
 	let naming = $state(false);
@@ -25,6 +26,17 @@
 		};
 		return () => es.close();
 	});
+	// Share: the file as it is, or a copy with the notes as shown (translation or original) drawn in.
+	let sharing = $state(false);
+	async function share(burn: boolean) {
+		sharing = true;
+		try {
+			if (burn && img) await shareFile(await burnNotes(img, shownNotes), `${m.id}-notes.jpg`);
+			else await shareFile(await (await fetch(`/file/${m.id}`)).blob(), `${m.id}.${m.ext}`);
+		} finally {
+			sharing = false;
+		}
+	}
 	const suggesting = $derived(job?.state === 'running' && job.kind === 'retag');
 	const translating = $derived(job?.state === 'running' && job.kind !== 'retag');
 	const m = $derived(data.media);
@@ -236,9 +248,12 @@
 		{/if}
 		</div>
 		<div bind:clientHeight={below} bind:this={strips}>
-		{#if noteTools || data.canSuggest}
 				<!-- Tool panel: every action on this picture, in one row that wraps. -->
 				<div class="mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-sm">
+					<button class="btn btn-ghost btn-sm" disabled={sharing} onclick={() => share(false)} title={t('Share the file')} aria-label={t('Share the file')}><Icon name="share" /></button>
+					{#if !isVideo && data.notes.length && !editNotes}
+						<button class="btn btn-ghost btn-sm" disabled={sharing} onclick={() => share(true)} title={t('Share the picture with the notes drawn in')}><Icon name="share" />{t('With notes')}</button>
+					{/if}
 					{#if data.canSuggest && !editNotes}
 						<form method="POST" action="?/retag" class="contents" use:enhance={() => async ({ update }) => update({ reset: false })}>
 							<button class="btn btn-ghost btn-sm" disabled={suggesting} title={t('Tag again with the model')} aria-label={t('Tag again with the model')}><Icon name="autoTag" /></button>
@@ -301,7 +316,6 @@
 					{#if job?.kind === 'retag' && job.state === 'failed'}<span role="alert" class="text-xs text-red-400">{t('Tagging failed: {e}', { e: job.error ?? '' })}</span>{/if}
 					{#if form && 'busy' in form}<span role="alert" class="text-xs text-red-400">{t('Busy with this picture already')}</span>{/if}
 				</div>
-		{/if}
 		{#each lists as l (l.key)}
 			{@const p = near(l.ids, -1)}
 			{@const n = near(l.ids, 1)}
