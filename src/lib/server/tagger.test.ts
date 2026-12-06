@@ -48,6 +48,8 @@ test('worker step: model tags are saved with model and score, found by search, c
 		expect(db.select().from(schema.autoTag).where(eq(schema.autoTag.mediaId, m.id)).all())
 			.toEqual([{ mediaId: m.id, tagId: t.id, model: 'test-model', score: 0.8 }]);
 		expect(searchMedia(parseQuery('model_only_tag'), true, 1).map((r) => r.id)).toEqual([m.id]);
+		const found = (q: string) => searchMedia(parseQuery(q), true, 1).map((r) => r.id).includes(m.id);
+		expect([found('has:autotags -has:sitetags'), found('has:sitetags'), found('-has:autotags'), found('has:notes')]).toEqual([true, false, false, false]);
 	} finally {
 		server.stop(true);
 	}

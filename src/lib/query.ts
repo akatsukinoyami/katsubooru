@@ -9,13 +9,20 @@ export type ParsedQuery = {
 	/** `source:x` / `-source:x`: site name as in admin, lower case, spaces as `_`. */
 	sources: string[];
 	notSources: string[];
+	/** `has:x` / `-has:x`, x in HAS. */
+	has: Has[];
+	notHas: Has[];
 };
+
+/** `has:` metatags, as on Danbooru. autotags = tags from the model, sitetags = tags from a site. */
+export const HAS = ['autotags', 'sitetags', 'notes'] as const;
+export type Has = (typeof HAS)[number];
 
 export const normTag = (t: string) => t.trim().toLowerCase().replace(/\s+/g, '_');
 
-/** Booru syntax: `a b -c {d ~ e} rating:s source:gelbooru`. Space = AND, `-` = NOT, `{x ~ y}` = OR. */
+/** Booru syntax: `a b -c {d ~ e} rating:s source:gelbooru has:notes`. Space = AND, `-` = NOT, `{x ~ y}` = OR. */
 export function parseQuery(q: string): ParsedQuery {
-	const res: ParsedQuery = { groups: [], exclude: [], sources: [], notSources: [] };
+	const res: ParsedQuery = { groups: [], exclude: [], sources: [], notSources: [], has: [], notHas: [] };
 	// Pull out OR groups first, the rest is split on spaces.
 	const rest = q.replace(/\{([^}]*)\}/g, (_, inner: string) => {
 		const tags = inner.split('~').map(normTag).filter(Boolean);
@@ -29,6 +36,8 @@ export function parseQuery(q: string): ParsedQuery {
 			if (r) res.rating = r;
 		} else if (/^-?source:./.test(t)) {
 			(t.startsWith('-') ? res.notSources : res.sources).push(normTag(t.slice(t.indexOf(':') + 1)));
+		} else if (/^-?has:/.test(t) && HAS.includes(t.slice(t.indexOf(':') + 1) as Has)) {
+			(t.startsWith('-') ? res.notHas : res.has).push(t.slice(t.indexOf(':') + 1) as Has);
 		} else if (t.startsWith('-') && t.length > 1) res.exclude.push(normTag(t.slice(1)));
 		else res.groups.push([normTag(t)]);
 	}
@@ -52,5 +61,7 @@ export function covers(wide: ParsedQuery, narrow: ParsedQuery) {
 		&& within(wide.exclude, narrow.exclude)
 		&& (!wide.rating || wide.rating === narrow.rating)
 		&& within(wide.sources, narrow.sources)
-		&& within(wide.notSources, narrow.notSources);
+		&& within(wide.notSources, narrow.notSources)
+		&& within(wide.has, narrow.has)
+		&& within(wide.notHas, narrow.notHas);
 }

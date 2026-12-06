@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { withAliases } from './aliases';
 import { db } from './db';
-import type { ParsedQuery } from '../query';
+import { HAS, type Has, type ParsedQuery } from '../query';
 import type { Rating } from './db/schema';
 import type { MediaKind } from '../frames';
 
@@ -23,6 +23,13 @@ const onSite = (name: string, m: string) => sql`EXISTS (
 	SELECT 1 FROM post p JOIN source s ON s.id = p.source_id
 	WHERE p.media_id = ${sql.raw(m)}.id AND lower(replace(s.name, ' ', '_')) = ${name})`;
 
+const hasSql = (h: Has, m: string) => {
+	const id = sql`${sql.raw(m)}.id`;
+	if (h === 'autotags') return sql`EXISTS (SELECT 1 FROM auto_tag a WHERE a.media_id = ${id})`;
+	if (h === 'sitetags') return sql`EXISTS (SELECT 1 FROM post p JOIN post_tag pt ON pt.post_id = p.id WHERE p.media_id = ${id})`;
+	return sql`EXISTS (SELECT 1 FROM post p JOIN note n ON n.post_id = p.id WHERE p.media_id = ${id})`;
+};
+
 export type MediaRow = { id: number; sha256: string; ext: string; rating: Rating; width: number; height: number; kind: MediaKind };
 
 /**
@@ -37,6 +44,8 @@ function matchSql(q: ParsedQuery, unsafe: boolean, m: string) {
 	if (q.exclude.length) where.push(sql`NOT ${hasAnyTag(q.exclude, m)}`);
 	for (const s of q.sources) where.push(onSite(s, m));
 	for (const s of q.notSources) where.push(sql`NOT ${onSite(s, m)}`);
+	for (const h of q.has) where.push(hasSql(h, m));
+	for (const h of q.notHas) where.push(sql`NOT ${hasSql(h, m)}`);
 	return sql.join(where, sql` AND `);
 }
 
@@ -80,6 +89,13 @@ export function suggestTags(prefix: string, unsafe: boolean) {
 }
 
 /** `source:` autocomplete: site names as search uses them, with media counts. */
+/** `has:` metatags that start with prefix, with how many media each finds. */
+export const suggestHas = (prefix: string, unsafe: boolean) =>
+	HAS.filter((h) => h.startsWith(prefix)).map((h) => ({
+		name: `has:${h}`, type: 'meta',
+		count: db.all<{ n: number }>(sql`SELECT count(*) AS n FROM media m WHERE ${hasSql(h, 'm')} ${unsafe ? sql`` : sql`AND m.rating = 'g'`}`)[0].n
+	}));
+
 export function suggestSources(prefix: string, unsafe: boolean) {
 	return db.all<{ name: string; type: string; count: number }>(sql`
 		SELECT 'source:' || n AS name, 'meta' AS type, count(DISTINCT m.id) AS count FROM (

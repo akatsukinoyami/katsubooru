@@ -13,7 +13,7 @@ export const load = ({ url, locals, cookies }) => {
 	const media = searchMedia(query, unsafe, page).slice(0, PAGE_SIZE);
 	// A tag or site filter makes a full count read every media. Then count only as far as the page numbers shown;
 	// the last page stays unknown (its button is off). Without such filters (rating only) the count is cheap.
-	const heavy = query.groups.length + query.exclude.length + query.sources.length + query.notSources.length > 0;
+	const heavy = query.groups.length + query.exclude.length + query.sources.length + query.notSources.length + query.has.length + query.notHas.length > 0;
 	const cap = heavy ? Math.max(9, page + 4) * PAGE_SIZE + 1 : -1;
 	const n = countMedia(query, unsafe, cap);
 	const lastKnown = n !== cap;

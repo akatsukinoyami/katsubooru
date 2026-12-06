@@ -3,14 +3,17 @@ import { covers, parseBlacklist, parseQuery } from './query';
 import { strictest } from './rating';
 
 test('parseQuery: and, not, or, rating', () => {
-	expect(parseQuery('Blue_Hair {cat_ears ~ neko ears} -sketch rating:safe source:Gelbooru -source:rule34')).toEqual({
+	expect(parseQuery('Blue_Hair {cat_ears ~ neko ears} -sketch rating:safe source:Gelbooru -source:rule34 has:Notes -has:sitetags')).toEqual({
 		groups: [['cat_ears', 'neko_ears'], ['blue_hair']],
 		exclude: ['sketch'],
 		rating: 'g',
 		sources: ['gelbooru'],
-		notSources: ['rule34']
+		notSources: ['rule34'],
+		has: ['notes'],
+		notHas: ['sitetags']
 	});
-	expect(parseQuery('  ')).toEqual({ groups: [], exclude: [], sources: [], notSources: [] });
+	expect(parseQuery('  ')).toEqual({ groups: [], exclude: [], sources: [], notSources: [], has: [], notHas: [] });
+	expect(parseQuery('has:nothing').groups).toEqual([['has:nothing']]); // unknown: a plain tag
 	expect(parseQuery('rating:nonsense -').groups).toEqual([['-']]);
 });
 

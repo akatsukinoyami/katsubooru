@@ -26,7 +26,7 @@
 	function onInput() {
 		clearTimeout(timer);
 		const w = currentWord();
-		if (!w || (w.word.includes(':') && !w.word.startsWith('source:'))) return close();
+		if (!w || (w.word.includes(':') && !/^(source|has):/.test(w.word))) return close();
 		timer = setTimeout(async () => {
 			suggestions = await (await fetch(`/api/tags?q=${encodeURIComponent(w.word)}`)).json();
 			active = -1;
