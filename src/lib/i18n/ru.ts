@@ -222,9 +222,10 @@ export default {
 	'Text on hover': 'Текст при наведении',
 	'Text over the picture': 'Текст поверх картинки',
 	'Bad note box': 'Неверная рамка заметки',
-	'Could not save the note': 'Не удалось сохранить заметку',
 	'Drag to resize': 'Тяните, чтобы изменить размер',
-	'Done editing notes': 'Закончить правку заметок',
 	'Move and resize notes': 'Двигать и менять размер заметок',
 	'Drag a box to move it, its corner to resize it.': 'Тяните рамку, чтобы двинуть её. Тяните угол, чтобы изменить размер.',
+	'Save note changes': 'Сохранить правки заметок',
+	'Save ({n})': 'Сохранить ({n})',
+	'Drop {n} unsaved note changes?': 'Выбросить несохранённые правки заметок ({n})?',
 } satisfies Record<string, string>;

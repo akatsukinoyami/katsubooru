@@ -5,7 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { linkParts } from '#lib/text.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
@@ -29,10 +29,11 @@
 		return { destroy: () => ro.disconnect() };
 	}
 
-	// Admin: move a note (drag the box) or resize it (drag the corner). Saved when the finger or mouse lets go.
+	// Admin: move a note (drag the box) or resize it (drag the corner). Kept here until Save, so many tries cost nothing.
 	let editNotes = $state(false);
-	let moving = $state<{ id: number; x: number; y: number; width: number; height: number; body: string } | null>(null);
-	function drag(e: PointerEvent, n: (typeof data.notes)[number], resize: boolean) {
+	type Box = { x: number; y: number; width: number; height: number };
+	let edits = $state<Record<number, Box>>({});
+	function drag(e: PointerEvent, id: number, n: Box, resize: boolean) {
 		e.preventDefault();
 		e.stopPropagation();
 		const el = e.currentTarget as HTMLElement;
@@ -43,26 +44,24 @@
 		const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(Math.max(v, lo), hi));
 		const onmove = (ev: PointerEvent) => {
 			const [dx, dy] = [(ev.clientX - sx) * k, (ev.clientY - sy) * k];
-			moving = resize
+			edits[id] = resize
 				? { ...n, width: clamp(n.width + dx, 8, m.width - n.x), height: clamp(n.height + dy, 8, m.height - n.y) }
 				: { ...n, x: clamp(n.x + dx, 0, m.width - n.width), y: clamp(n.y + dy, 0, m.height - n.height) };
 		};
-		const onup = async () => {
+		const onup = () => {
 			el.removeEventListener('pointermove', onmove);
 			el.removeEventListener('pointerup', onup);
 			el.removeEventListener('pointercancel', onup);
-			const box = moving;
-			if (!box) return;
-			const body = new FormData();
-			for (const key of ['id', 'x', 'y', 'width', 'height'] as const) body.set(key, String(box[key]));
-			const res = await fetch('?/note', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
-			if (!res.ok || (await res.json()).type !== 'success') alert(t('Could not save the note'));
-			await invalidateAll();
-			moving = null;
 		};
 		el.addEventListener('pointermove', onmove);
 		el.addEventListener('pointerup', onup);
 		el.addEventListener('pointercancel', onup);
+	}
+	const changed = $derived(Object.keys(edits).length);
+	function stopEditing() {
+		if (changed && !confirm(t('Drop {n} unsaved note changes?', { n: changed }))) return;
+		edits = {};
+		editNotes = false;
 	}
 
 	// Lists under the image. The first one is what arrow keys and the image sides step through.
@@ -143,15 +142,15 @@
 				{/if}
 				{#if editNotes}
 					{#each data.notes as note (note.id)}
-						{@const n = moving?.id === note.id ? moving : note}
+						{@const n = edits[note.id] ?? note}
 						<!-- touch-none: a drag moves the box, not the page. -->
-						<div role="presentation" onpointerdown={(e) => drag(e, note, false)}
+						<div role="presentation" onpointerdown={(e) => drag(e, note.id, n, false)}
 							class="absolute cursor-move touch-none overflow-hidden border-2 border-dashed border-sky-400 bg-sky-400/20 p-0.5 text-xs leading-tight text-white [text-shadow:0_0_2px_black]"
 							style:left={pct(n.x, m.width)} style:top={pct(n.y, m.height)}
 							style:width={pct(n.width, m.width)} style:height={pct(n.height, m.height)}
 						>
-							{n.body}
-							<span role="presentation" onpointerdown={(e) => drag(e, note, true)} title={t('Drag to resize')}
+							{note.body}
+							<span role="presentation" onpointerdown={(e) => drag(e, note.id, n, true)} title={t('Drag to resize')}
 								class="absolute bottom-0 right-0 size-4 cursor-nwse-resize rounded-sm bg-sky-400 pointer-coarse:size-6"></span>
 						</div>
 					{/each}
@@ -185,18 +184,27 @@
 		</div>
 		<div bind:clientHeight={below} bind:this={strips}>
 		{#if !isVideo && data.notes.length}
-				<p class="mt-1 flex flex-wrap items-center gap-1 text-sm">
+				<div class="mt-1 flex flex-wrap items-center gap-1 text-sm">
 					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes} disabled={editNotes}>
 						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
 					</button>
 					{#if data.canEditNotes}
-						<button class="btn btn-ghost btn-sm" onclick={() => (editNotes = !editNotes)} aria-pressed={editNotes}
-							title={editNotes ? t('Done editing notes') : t('Move and resize notes')} aria-label={editNotes ? t('Done editing notes') : t('Move and resize notes')}>
-							<Icon name={editNotes ? 'close' : 'edit'} />
-						</button>
-						{#if editNotes}<span class="text-xs text-zinc-400">{t('Drag a box to move it, its corner to resize it.')}</span>{/if}
+						{#if !editNotes}
+							<button class="btn btn-ghost btn-sm" onclick={() => { editNotes = true; showNotes = true; }} title={t('Move and resize notes')} aria-label={t('Move and resize notes')}><Icon name="edit" /></button>
+						{:else}
+							<form method="POST" action="?/note" class="contents"
+								use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') { edits = {}; editNotes = false; } }}>
+								{#each Object.entries(edits) as [id, b] (id)}
+									<input type="hidden" name="id" value={id} /><input type="hidden" name="x" value={b.x} /><input type="hidden" name="y" value={b.y} />
+									<input type="hidden" name="width" value={b.width} /><input type="hidden" name="height" value={b.height} />
+								{/each}
+								<button class="btn btn-sm" disabled={!changed} title={t('Save note changes')} aria-label={t('Save note changes')}><Icon name="save" />{t('Save ({n})', { n: changed })}</button>
+							</form>
+							<button class="btn btn-ghost btn-sm" onclick={stopEditing} title={t('Cancel')} aria-label={t('Cancel')}><Icon name="close" /></button>
+							<span class="text-xs text-zinc-400">{t('Drag a box to move it, its corner to resize it.')}</span>
+						{/if}
 					{/if}
-				</p>
+				</div>
 		{/if}
 		{#each lists as l (l.key)}
 			{@const p = near(l.ids, -1)}

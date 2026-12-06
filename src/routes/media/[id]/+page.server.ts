@@ -83,22 +83,23 @@ function keep(ids: number[], self: number, inSets: Set<number | null>) {
 }
 
 export const actions = {
-	// New place and size of one translation note, in pixels of the full image.
+	// New place and size of translation notes, in pixels of the full image. Fields repeat once per note.
 	// shortcut: a later read of the site notes (saveMeta) would undo this; today it runs only for posts never read.
 	note: async ({ params, locals, request }) => {
 		need(locals, 'notes.edit');
 		const m = viewableMedia(params.id, locals);
 		const f = await request.formData();
-		const [id, x, y, w, h] = ['id', 'x', 'y', 'width', 'height'].map((k) => Math.round(Number(f.get(k))));
-		if (![id, x, y, w, h].every(Number.isFinite)) return fail(400, { error: msg('Bad note box') });
+		const [ids, xs, ys, ws, hs] = ['id', 'x', 'y', 'width', 'height'].map((k) => f.getAll(k).map((v) => Math.round(Number(v))));
+		if (!ids.length || [xs, ys, ws, hs].some((a) => a.length !== ids.length) || ![ids, xs, ys, ws, hs].flat().every(Number.isFinite))
+			return fail(400, { error: msg('Bad note box') });
 		const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-		const width = clamp(w, 1, m.width), height = clamp(h, 1, m.height);
-		const box = { width, height, x: clamp(x, 0, m.width - width), y: clamp(y, 0, m.height - height) };
-		// Only a note of this media: the id comes from the browser.
-		const done = db.update(note).set(box)
-			.where(and(eq(note.id, id), inArray(note.postId, db.select({ id: post.id }).from(post).where(eq(post.mediaId, m.id)))))
-			.returning({ id: note.id }).get();
-		if (!done) error(404, 'Not found');
+		const posts = db.select({ id: post.id }).from(post).where(eq(post.mediaId, m.id));
+		db.transaction((tx) => ids.forEach((id, i) => {
+			const width = clamp(ws[i], 1, m.width), height = clamp(hs[i], 1, m.height);
+			const box = { width, height, x: clamp(xs[i], 0, m.width - width), y: clamp(ys[i], 0, m.height - height) };
+			// Only notes of this media: the ids come from the browser. One wrong id saves nothing.
+			if (!tx.update(note).set(box).where(and(eq(note.id, id), inArray(note.postId, posts))).returning({ id: note.id }).get()) error(404, 'Not found');
+		}), { behavior: 'immediate' });
 		return { noteSaved: true };
 	},
 	// Model tags for this media again, now (e.g. the file was fixed). Saved like the worker does.
