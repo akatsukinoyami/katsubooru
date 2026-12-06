@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '#lib/server/db/index.ts';
 import { viewableMedia } from '#lib/server/media.ts';
 import { can, need } from '#lib/server/perms.ts';
@@ -36,7 +36,7 @@ export const load = ({ params, locals, cookies }) => {
 		{ title: p.commentTitle, body: p.commentBody, titleEn: p.commentTitleEn, bodyEn: p.commentBodyEn }
 	])).values()];
 	const notes = rows.length
-		? db.select({ x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
+		? db.select({ id: note.id, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
 			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map((n) => ({ ...n, body: noteText(n.body) }))
 		: [];
 	// Where each tag comes from: the sites, or a model with its score.
@@ -71,6 +71,7 @@ export const load = ({ params, locals, cookies }) => {
 		media, sources, tags, commentary, notes, sets, notesMode: parseNotesMode(cookies.get(NOTES_COOKIE)),
 		variants: keep(variants, media.id, inSets),
 		canFetch: can(locals, 'sets.edit'),
+		canEditNotes: can(locals, 'notes.edit'),
 		canSuggest: !!TAGGER_URL && can(locals, 'media.retag')
 	};
 };
@@ -82,6 +83,24 @@ function keep(ids: number[], self: number, inSets: Set<number | null>) {
 }
 
 export const actions = {
+	// New place and size of one translation note, in pixels of the full image.
+	// shortcut: a later read of the site notes (saveMeta) would undo this; today it runs only for posts never read.
+	note: async ({ params, locals, request }) => {
+		need(locals, 'notes.edit');
+		const m = viewableMedia(params.id, locals);
+		const f = await request.formData();
+		const [id, x, y, w, h] = ['id', 'x', 'y', 'width', 'height'].map((k) => Math.round(Number(f.get(k))));
+		if (![id, x, y, w, h].every(Number.isFinite)) return fail(400, { error: msg('Bad note box') });
+		const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+		const width = clamp(w, 1, m.width), height = clamp(h, 1, m.height);
+		const box = { width, height, x: clamp(x, 0, m.width - width), y: clamp(y, 0, m.height - height) };
+		// Only a note of this media: the id comes from the browser.
+		const done = db.update(note).set(box)
+			.where(and(eq(note.id, id), inArray(note.postId, db.select({ id: post.id }).from(post).where(eq(post.mediaId, m.id)))))
+			.returning({ id: note.id }).get();
+		if (!done) error(404, 'Not found');
+		return { noteSaved: true };
+	},
 	// Model tags for this media again, now (e.g. the file was fixed). Saved like the worker does.
 	// Not awaited: a big video on the NAS takes minutes, and browsers give up on a request after ~60 s.
 	// shortcut: the page does not learn when it is done (reload); SSE could tell it.

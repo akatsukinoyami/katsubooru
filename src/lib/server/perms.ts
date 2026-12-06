@@ -16,14 +16,15 @@ export type Perm =
 	| 'tags.edit' // tag aliases
 	| 'maintenance'
 	| 'log.view'
+	| 'notes.edit' // move and resize translation notes on a picture
 	| 'users.manage' // accounts with the role `user`
 	| 'admins.manage'; // accounts with the role `admin` or `owner`
 
 export const ROLE_PERMS: Record<Role, Perm[]> = {
 	anon: [],
 	user: ['media.unsafe'],
-	admin: ['media.unsafe', 'media.retag', 'sets.edit', 'subs.edit', 'subs.check', 'sources.edit', 'tags.edit', 'maintenance', 'log.view', 'users.manage'],
-	owner: ['media.unsafe', 'media.retag', 'sets.edit', 'subs.edit', 'subs.check', 'sources.edit', 'tags.edit', 'maintenance', 'log.view', 'users.manage', 'admins.manage']
+	admin: ['media.unsafe', 'media.retag', 'sets.edit', 'subs.edit', 'subs.check', 'sources.edit', 'tags.edit', 'maintenance', 'log.view', 'notes.edit', 'users.manage'],
+	owner: ['media.unsafe', 'media.retag', 'sets.edit', 'subs.edit', 'subs.check', 'sources.edit', 'tags.edit', 'maintenance', 'log.view', 'notes.edit', 'users.manage', 'admins.manage']
 };
 
 export const can = (locals: { role: Role }, perm: Perm) => (ROLE_PERMS[locals.role] ?? []).includes(perm);

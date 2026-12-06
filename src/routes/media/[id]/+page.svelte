@@ -5,7 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { linkParts } from '#lib/text.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
@@ -27,6 +27,42 @@
 		const ro = new ResizeObserver(run);
 		ro.observe(el.parentElement!);
 		return { destroy: () => ro.disconnect() };
+	}
+
+	// Admin: move a note (drag the box) or resize it (drag the corner). Saved when the finger or mouse lets go.
+	let editNotes = $state(false);
+	let moving = $state<{ id: number; x: number; y: number; width: number; height: number; body: string } | null>(null);
+	function drag(e: PointerEvent, n: (typeof data.notes)[number], resize: boolean) {
+		e.preventDefault();
+		e.stopPropagation();
+		const el = e.currentTarget as HTMLElement;
+		el.setPointerCapture(e.pointerId);
+		// Image pixels per screen pixel (the image keeps its aspect, so one number for both axes).
+		const k = m.width / el.closest('.relative')!.getBoundingClientRect().width;
+		const [sx, sy] = [e.clientX, e.clientY];
+		const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(Math.max(v, lo), hi));
+		const onmove = (ev: PointerEvent) => {
+			const [dx, dy] = [(ev.clientX - sx) * k, (ev.clientY - sy) * k];
+			moving = resize
+				? { ...n, width: clamp(n.width + dx, 8, m.width - n.x), height: clamp(n.height + dy, 8, m.height - n.y) }
+				: { ...n, x: clamp(n.x + dx, 0, m.width - n.width), y: clamp(n.y + dy, 0, m.height - n.height) };
+		};
+		const onup = async () => {
+			el.removeEventListener('pointermove', onmove);
+			el.removeEventListener('pointerup', onup);
+			el.removeEventListener('pointercancel', onup);
+			const box = moving;
+			if (!box) return;
+			const body = new FormData();
+			for (const key of ['id', 'x', 'y', 'width', 'height'] as const) body.set(key, String(box[key]));
+			const res = await fetch('?/note', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+			if (!res.ok || (await res.json()).type !== 'success') alert(t('Could not save the note'));
+			await invalidateAll();
+			moving = null;
+		};
+		el.addEventListener('pointermove', onmove);
+		el.addEventListener('pointerup', onup);
+		el.addEventListener('pointercancel', onup);
 	}
 
 	// Lists under the image. The first one is what arrow keys and the image sides step through.
@@ -105,7 +141,21 @@
 					<a href="/media/{next}" class="absolute inset-y-0 left-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>
 					<a href="/media/{next}" class="absolute inset-y-0 right-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>
 				{/if}
-				{#if showNotes && data.notesMode === 'inline'}
+				{#if editNotes}
+					{#each data.notes as note (note.id)}
+						{@const n = moving?.id === note.id ? moving : note}
+						<!-- touch-none: a drag moves the box, not the page. -->
+						<div role="presentation" onpointerdown={(e) => drag(e, note, false)}
+							class="absolute cursor-move touch-none overflow-hidden border-2 border-dashed border-sky-400 bg-sky-400/20 p-0.5 text-xs leading-tight text-white [text-shadow:0_0_2px_black]"
+							style:left={pct(n.x, m.width)} style:top={pct(n.y, m.height)}
+							style:width={pct(n.width, m.width)} style:height={pct(n.height, m.height)}
+						>
+							{n.body}
+							<span role="presentation" onpointerdown={(e) => drag(e, note, true)} title={t('Drag to resize')}
+								class="absolute bottom-0 right-0 size-4 cursor-nwse-resize rounded-sm bg-sky-400 pointer-coarse:size-6"></span>
+						</div>
+					{/each}
+				{:else if showNotes && data.notesMode === 'inline'}
 					{#each data.notes as n, i (i)}
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
 						<!-- A narrow box (phone) gets at least 7em, around the same centre, but stays inside the picture. -->
@@ -135,10 +185,17 @@
 		</div>
 		<div bind:clientHeight={below} bind:this={strips}>
 		{#if !isVideo && data.notes.length}
-				<p class="mt-1 text-sm">
-					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
+				<p class="mt-1 flex flex-wrap items-center gap-1 text-sm">
+					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes} disabled={editNotes}>
 						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
 					</button>
+					{#if data.canEditNotes}
+						<button class="btn btn-ghost btn-sm" onclick={() => (editNotes = !editNotes)} aria-pressed={editNotes}
+							title={editNotes ? t('Done editing notes') : t('Move and resize notes')} aria-label={editNotes ? t('Done editing notes') : t('Move and resize notes')}>
+							<Icon name={editNotes ? 'close' : 'edit'} />
+						</button>
+						{#if editNotes}<span class="text-xs text-zinc-400">{t('Drag a box to move it, its corner to resize it.')}</span>{/if}
+					{/if}
 				</p>
 		{/if}
 		{#each lists as l (l.key)}

@@ -220,5 +220,11 @@ export default {
 	'The worker answers. Running for {d}.': 'Воркер отвечает. Работает уже {d}.',
 	'Translation notes on a picture:': 'Переводы на картинке:',
 	'Text on hover': 'Текст при наведении',
-	'Text over the picture': 'Текст поверх картинки'
+	'Text over the picture': 'Текст поверх картинки',
+	'Bad note box': 'Неверная рамка заметки',
+	'Could not save the note': 'Не удалось сохранить заметку',
+	'Drag to resize': 'Тяните, чтобы изменить размер',
+	'Done editing notes': 'Закончить правку заметок',
+	'Move and resize notes': 'Двигать и менять размер заметок',
+	'Drag a box to move it, its corner to resize it.': 'Тяните рамку, чтобы двинуть её. Тяните угол, чтобы изменить размер.',
 } satisfies Record<string, string>;
