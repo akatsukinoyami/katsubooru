@@ -42,7 +42,11 @@
 		{/each}
 		{#if data.page < data.pages}
 			<a href={pageUrl(data.page + 1)} class="btn btn-ghost btn-sm" title={t('Next')} aria-label={t('Next')}><Icon name="next" /></a>
-			<a href={pageUrl(data.pages)} class="btn btn-ghost btn-sm" title={t('Last page ({n})', { n: data.pages })} aria-label={t('Last page ({n})', { n: data.pages })}><Icon name="last" /></a>
+			{#if data.lastKnown}
+				<a href={pageUrl(data.pages)} class="btn btn-ghost btn-sm" title={t('Last page ({n})', { n: data.pages })} aria-label={t('Last page ({n})', { n: data.pages })}><Icon name="last" /></a>
+			{:else}
+				<span class="btn btn-ghost btn-sm cursor-default opacity-30" role="link" aria-disabled="true" title={t('Last page: not counted, this search is too slow to count')} aria-label={t('Last page: not counted, this search is too slow to count')}><Icon name="last" /></span>
+			{/if}
 		{/if}
 	</nav>
 {/if}

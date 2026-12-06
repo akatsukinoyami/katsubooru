@@ -44,11 +44,10 @@ function matchSql(q: ParsedQuery, unsafe: boolean, m: string) {
 export const querySize = (q: ParsedQuery) =>
 	db.all<{ n: number }>(sql`SELECT coalesce(sum(m.size), 0) AS n FROM media m WHERE ${matchSql(q, true, 'm')}`)[0].n;
 
-/** How many results the search has (for the last page number). Same filter as searchMedia. */
-// shortcut: counts all matches on every page view; cache it if big searches get slow.
-export const countMedia = (q: ParsedQuery, unsafe: boolean) =>
-	db.all<{ n: number }>(sql`SELECT count(*) AS n FROM media m WHERE ${matchSql(q, unsafe, 'm')} AND NOT (coalesce(m.variant_of, m.id) != m.id
-		AND EXISTS (SELECT 1 FROM media v WHERE v.id = m.variant_of AND ${matchSql(q, unsafe, 'v')}))`)[0].n;
+/** How many results the search has (for the page numbers). Same filter as searchMedia. Stops at `cap` (-1 = no limit). */
+export const countMedia = (q: ParsedQuery, unsafe: boolean, cap = -1) =>
+	db.all<{ n: number }>(sql`SELECT count(*) AS n FROM (SELECT 1 FROM media m WHERE ${matchSql(q, unsafe, 'm')} AND NOT (coalesce(m.variant_of, m.id) != m.id
+		AND EXISTS (SELECT 1 FROM media v WHERE v.id = m.variant_of AND ${matchSql(q, unsafe, 'v')})) LIMIT ${cap})`)[0].n;
 
 export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number): MediaRow[] {
 	const matches = (m: string) => matchSql(q, unsafe, m);

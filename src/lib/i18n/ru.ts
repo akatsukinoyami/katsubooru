@@ -230,4 +230,5 @@ export default {
 	'Drop {n} unsaved note changes?': 'Выбросить несохранённые правки заметок ({n})?',
 	'First page': 'Первая страница',
 	'Last page ({n})': 'Последняя страница ({n})',
+	'Last page: not counted, this search is too slow to count': 'Последняя страница: не посчитана, этот поиск слишком долго считать',
 } satisfies Record<string, string>;

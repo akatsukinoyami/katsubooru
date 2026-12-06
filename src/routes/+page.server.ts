@@ -11,6 +11,12 @@ export const load = ({ url, locals, cookies }) => {
 	query.exclude.push(...locals.blacklist);
 	const unsafe = can(locals, 'media.unsafe');
 	const media = searchMedia(query, unsafe, page).slice(0, PAGE_SIZE);
-	const pages = Math.max(1, Math.ceil(countMedia(query, unsafe) / PAGE_SIZE));
-	return { title: q || undefined, q, page, pages, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media };
+	// A tag or site filter makes a full count read every media. Then count only as far as the page numbers shown;
+	// the last page stays unknown (its button is off). Without such filters (rating only) the count is cheap.
+	const heavy = query.groups.length + query.exclude.length + query.sources.length + query.notSources.length > 0;
+	const cap = heavy ? Math.max(9, page + 4) * PAGE_SIZE + 1 : -1;
+	const n = countMedia(query, unsafe, cap);
+	const lastKnown = n !== cap;
+	const pages = Math.max(1, Math.ceil((lastKnown ? n : cap - 1) / PAGE_SIZE));
+	return { title: q || undefined, q, page, pages, lastKnown, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media };
 };
