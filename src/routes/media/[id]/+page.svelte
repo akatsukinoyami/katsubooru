@@ -15,14 +15,14 @@
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	let showNotes = $state(true);
 	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
-	// Notes over the picture: the biggest font (8–16 px) at which the text fits its box (share = box height / image height).
-	// Still too long at 8 px: the box grows down (min-height), smaller text cannot be read. Again when the picture resizes.
+	// Notes over the picture: the biggest font (12–16 px) at which the text fits its box (share = box height / image height).
+	// Still too long at 12 px: the box grows down (min-height) and the text wraps, smaller text is hard to read. Again when the picture resizes.
 	function fit(el: HTMLElement, share: number) {
 		const run = () => {
 			const h = el.parentElement!.clientHeight * share + 1;
 			let px = 16;
 			el.style.fontSize = `${px}px`;
-			while (px > 8 && (el.scrollHeight > h || el.scrollWidth > el.clientWidth)) el.style.fontSize = `${--px}px`;
+			while (px > 12 && (el.scrollHeight > h || el.scrollWidth > el.clientWidth)) el.style.fontSize = `${--px}px`;
 		};
 		const ro = new ResizeObserver(run);
 		ro.observe(el.parentElement!);
@@ -107,10 +107,12 @@
 				{#if showNotes && data.notesMode === 'inline'}
 					{#each data.notes as n, i (i)}
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
+						<!-- A narrow box (phone) gets at least 7em, around the same centre, but stays inside the picture. -->
 						<div use:fit={n.height / m.height}
-							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm bg-white/95 p-0.5 text-center leading-tight text-black"
-							style:left={pct(n.x, m.width)} style:top={pct(n.y, m.height)}
-							style:width={pct(n.width, m.width)} style:min-height={pct(n.height, m.height)}
+							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 bg-white/95 p-0.5 text-center leading-tight text-black"
+							style:--w="max({pct(n.width, m.width)}, 7em)"
+							style:left="clamp(0px, calc({pct(n.x + n.width / 2, m.width)} - var(--w) / 2), calc(100% - var(--w)))"
+							style:width="var(--w)" style:top={pct(n.y, m.height)} style:min-height={pct(n.height, m.height)}
 						>{n.body}</div>
 					{/each}
 				{:else if showNotes}
