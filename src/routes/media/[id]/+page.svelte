@@ -15,6 +15,7 @@
 	let translating = $state(false);
 	const m = $derived(data.media);
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
+	const noteTools = $derived(!isVideo && (data.notes.length > 0 || data.canTranslate));
 	let showNotes = $state(true);
 	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 	// Notes over the picture: the biggest font (12–16 px) at which the text fits the note's height.
@@ -133,11 +134,6 @@
 	<aside class="shrink-0 lg:w-64">
 		<div class="flex items-center justify-between">
 			<h2>{t('Tags')}</h2>
-			{#if data.canSuggest}
-				<form method="POST" action="?/retag" use:enhance={() => { suggesting = true; return async ({ update }) => { await update({ reset: false }); suggesting = false; }; }}>
-					<button class="btn btn-ghost btn-sm" disabled={suggesting} title={t('Tag again with the model')} aria-label={t('Tag again with the model')}><Icon name="autoTag" /></button>
-				</form>
-			{/if}
 		</div>
 		<ul class="mb-4 text-sm">
 			{#each data.tags as tag (tag.name)}
@@ -145,7 +141,6 @@
 			{/each}
 		</ul>
 		{#if data.tags.some((x) => !x.site)}<p class="-mt-3 mb-4 text-xs text-zinc-500">{t('Italic = only the model sees it. Hover a tag for its sources.')}</p>{/if}
-		{#if form?.retagging}<p role="status" class="mb-4 text-sm text-zinc-400">{t('The model is tagging this. Reload the page in a minute.')}</p>{/if}
 		<h2>{t('Info')}</h2>
 		<p class="mb-4 text-sm">{m.width}×{m.height}, {m.ext}, {(m.size / 1024 / 1024).toFixed(1)} MB<br />{t('Rating: {r}', { r: t(RATING_LABEL[m.rating]) })}</p>
 		<h2>{t('Sources')}</h2>
@@ -214,8 +209,15 @@
 		{/if}
 		</div>
 		<div bind:clientHeight={below} bind:this={strips}>
-		{#if !isVideo && (data.notes.length || data.canTranslate)}
-				<div class="mt-1 flex flex-wrap items-center gap-1 text-sm">
+		{#if noteTools || data.canSuggest}
+				<!-- Tool panel: every action on this picture, in one row that wraps. -->
+				<div class="mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-sm">
+					{#if data.canSuggest && !editNotes}
+						<form method="POST" action="?/retag" class="contents" use:enhance={() => { suggesting = true; return async ({ update }) => { await update({ reset: false }); suggesting = false; }; }}>
+							<button class="btn btn-ghost btn-sm" disabled={suggesting} title={t('Tag again with the model')} aria-label={t('Tag again with the model')}><Icon name="autoTag" /></button>
+						</form>
+					{/if}
+					{#if noteTools}
 					{#if data.notes.length}
 					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes} disabled={editNotes}>
 						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
@@ -255,6 +257,8 @@
 							<span class="text-xs text-zinc-400">{t('Drag a box to move it, its corner to resize it.')}</span>
 						{/if}
 					{/if}
+					{/if}
+					{#if form?.retagging}<span role="status" class="text-xs text-zinc-400">{t('The model is tagging this. Reload the page in a minute.')}</span>{/if}
 				</div>
 		{/if}
 		{#each lists as l (l.key)}
