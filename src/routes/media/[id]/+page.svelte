@@ -4,6 +4,7 @@
 	import { msg } from '#lib/i18n.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import { linkParts } from '#lib/text.ts';
+	import { noteTint, type Tint } from '#lib/noteTint.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
@@ -28,6 +29,22 @@
 		ro.observe(el.parentElement!);
 		return { destroy: () => ro.disconnect() };
 	}
+
+	// Inline notes take the bubble colour under them (read from a small copy of the picture), round bubbles get an ellipse.
+	let img = $state<HTMLImageElement>();
+	let loads = $state(0);
+	let tints = $state<Record<number, Tint>>({});
+	$effect(() => {
+		void loads;
+		if (!img?.complete || !img.naturalWidth || data.notesMode !== 'inline' || !data.notes.length) return;
+		const s = Math.min(1, 800 / img.naturalWidth);
+		const c = document.createElement('canvas');
+		[c.width, c.height] = [Math.round(img.naturalWidth * s), Math.round(img.naturalHeight * s)];
+		const ctx = c.getContext('2d', { willReadFrequently: true })!;
+		ctx.drawImage(img, 0, 0, c.width, c.height);
+		const px = ctx.getImageData(0, 0, c.width, c.height).data;
+		tints = Object.fromEntries(data.notes.map((n) => [n.id, noteTint(px, c.width, { x: n.x * s, y: n.y * s, width: n.width * s, height: n.height * s })]));
+	});
 
 	// Admin: move a note (drag the box) or resize it (drag the corner). Kept here until Save, so many tries cost nothing.
 	let editNotes = $state(false);
@@ -134,7 +151,7 @@
 			<video src="/file/{m.id}" controls loop style:--max-h={maxH} class="min-w-0 max-h-[90vh] max-w-full lg:max-h-(--max-h)"></video>
 		{:else}
 			<div class="relative inline-block min-w-0">
-				<a href="/file/{m.id}"><img src="/file/{m.id}" alt={t('Media {id}', { id: m.id })} style:--max-h={maxH} class="block max-h-[90vh] max-w-full lg:max-h-(--max-h)" /></a>
+				<a href="/file/{m.id}"><img bind:this={img} onload={() => loads++} src="/file/{m.id}" alt={t('Media {id}', { id: m.id })} style:--max-h={maxH} class="block max-h-[90vh] max-w-full lg:max-h-(--max-h)" /></a>
 				<!-- Touch screens: a tap on either side of the image goes forward. Back is the buttons only. -->
 				{#if next}
 					<a href="/media/{next}" class="absolute inset-y-0 left-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>
@@ -158,8 +175,10 @@
 					{#each data.notes as n, i (i)}
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
 						<!-- A narrow box gets at least 4em (a word or two per line), around the same centre, but stays inside the picture. -->
+						{@const c = tints[n.id]}
 						<div use:fit={n.height / m.height}
-							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 bg-white/95 p-0.5 text-center leading-tight text-black"
+							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 bg-white/95 p-0.5 text-center leading-tight {c?.dark ? 'text-white' : 'text-black'}"
+							style:background={c && (c.oval ? `radial-gradient(ellipse closest-side, ${c.color} 85%, transparent)` : c.color)}
 							style:--w="max({pct(n.width, m.width)}, 4em)"
 							style:left="clamp(0px, calc({pct(n.x + n.width / 2, m.width)} - var(--w) / 2), calc(100% - var(--w)))"
 							style:width="var(--w)" style:top={pct(n.y, m.height)} style:min-height={pct(n.height, m.height)}

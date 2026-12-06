@@ -1,0 +1,28 @@
+import { expect, test } from 'bun:test';
+import { noteTint } from './noteTint';
+
+/** 20×20 picture: white, with a pink disc of radius 10 (round bubble) or a pink square (box), and a dark text line. */
+function pic(round: boolean) {
+	const px = new Uint8ClampedArray(20 * 20 * 4);
+	for (let y = 0; y < 20; y++)
+		for (let x = 0; x < 20; x++) {
+			const pink = !round || Math.hypot(x - 9.5, y - 9.5) < 10;
+			const c = x === 10 ? [20, 20, 20] : pink ? [240, 180, 180] : [255, 255, 255];
+			px.set([...c, 255], (y * 20 + x) * 4);
+		}
+	return px;
+}
+const box = { x: 0, y: 0, width: 20, height: 20 };
+
+test('noteTint: round bubble = its fill colour as an ellipse', () => {
+	expect(noteTint(pic(true), 20, box)).toEqual({ color: 'rgb(240 180 180)', dark: false, oval: true });
+});
+
+test('noteTint: square box keeps the rectangle', () => {
+	expect(noteTint(pic(false), 20, box).oval).toBe(false);
+});
+
+test('noteTint: dark fill wants light text', () => {
+	const px = new Uint8ClampedArray(4 * 4 * 4).fill(30);
+	expect(noteTint(px, 4, { x: 0, y: 0, width: 4, height: 4 }).dark).toBe(true);
+});
