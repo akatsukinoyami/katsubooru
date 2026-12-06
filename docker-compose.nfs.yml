@@ -17,5 +17,5 @@ volumes:
   media:
     driver_opts:
       type: nfs
-      o: addr=${NAS_IP},rw,nfsvers=4.1,hard
+      o: addr=${NAS_IP},rw,nfsvers=4,hard
       device: ':${NAS_MEDIA}'
