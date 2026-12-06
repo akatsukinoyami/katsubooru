@@ -6,13 +6,27 @@
 	import { linkParts } from '#lib/text.ts';
 	import { noteTint } from '#lib/noteTint.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
 	let naming = $state(false);
-	let suggesting = $state(false);
-	let translating = $state(false);
+	// Background job of this picture (translate, retag): from the page data, then from SSE while it runs (jobs.ts).
+	let job = $derived(data.job);
+	$effect(() => {
+		if (job?.state !== 'running') return;
+		const es = new EventSource(`/media/${m.id}/events`);
+		es.onmessage = (e) => {
+			const j = JSON.parse(e.data);
+			if (j?.state === 'running') return;
+			es.close();
+			job = j;
+			if (j?.state === 'done') { showNotes = true; invalidateAll(); }
+		};
+		return () => es.close();
+	});
+	const suggesting = $derived(job?.state === 'running' && job.kind === 'retag');
+	const translating = $derived(job?.state === 'running' && job.kind !== 'retag');
 	const m = $derived(data.media);
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	const noteTools = $derived(!isVideo && (data.notes.length > 0 || data.canTranslate));
@@ -226,7 +240,7 @@
 				<!-- Tool panel: every action on this picture, in one row that wraps. -->
 				<div class="mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-sm">
 					{#if data.canSuggest && !editNotes}
-						<form method="POST" action="?/retag" class="contents" use:enhance={() => { suggesting = true; return async ({ update }) => { await update({ reset: false }); suggesting = false; }; }}>
+						<form method="POST" action="?/retag" class="contents" use:enhance={() => async ({ update }) => update({ reset: false })}>
 							<button class="btn btn-ghost btn-sm" disabled={suggesting} title={t('Tag again with the model')} aria-label={t('Tag again with the model')}><Icon name="autoTag" /></button>
 						</form>
 					{/if}
@@ -243,14 +257,14 @@
 					{/if}
 					{#if data.canTranslateNotes && !editNotes && data.notes.some((n) => !n.ocr)}
 						{@const again = data.notes.some((n) => n.translated)}
-						<form method="POST" action="?/translateNotes" class="contents" bind:this={autoForm} use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
+						<form method="POST" action="?/translateNotes" class="contents" bind:this={autoForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
 							<button class="btn btn-ghost btn-sm" disabled={translating} title={t('Translate the text of the site notes into your language')}>
 								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate notes again') : t('Translate notes')}
 							</button>
 						</form>
 					{:else if data.canTranslate && !editNotes}
 						{@const again = data.notes.some((n) => n.ocr)}
-						<form method="POST" action="?/translate" class="contents" bind:this={autoForm} use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
+						<form method="POST" action="?/translate" class="contents" bind:this={autoForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
 							<button class="btn btn-ghost btn-sm" disabled={translating}
 								title={again ? t('Read the text and translate again (replaces the earlier translation)') : t('Read the text on the picture and translate it')}>
 								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate again') : t('Translate')}
@@ -264,8 +278,8 @@
 							</button>
 						</form>
 					{/if}
-					{#if form && 'translated' in form}<span role="status" class="text-xs text-zinc-400">{t('Text boxes translated: {n}', { n: form.translated })}</span>{/if}
-					{#if form?.error && form.vars?.e}<span role="alert" class="text-xs text-red-400">{t(form.error, form.vars)}</span>{/if}
+					{#if job?.kind !== 'retag' && job?.state === 'done'}<span role="status" class="text-xs text-zinc-400">{t('Text boxes translated: {n}', { n: job.n ?? 0 })}</span>{/if}
+					{#if job?.kind !== 'retag' && job?.state === 'failed'}<span role="alert" class="text-xs text-red-400">{t('Translation failed: {e}', { e: job.error ?? '' })}</span>{/if}
 					{#if data.notes.length && data.canEditNotes}
 						{#if !editNotes}
 							<button class="btn btn-ghost btn-sm" onclick={() => { editNotes = true; showNotes = true; }} title={t('Move and resize notes')} aria-label={t('Move and resize notes')}><Icon name="edit" /></button>
@@ -283,7 +297,9 @@
 						{/if}
 					{/if}
 					{/if}
-					{#if form?.retagging}<span role="status" class="text-xs text-zinc-400">{t('The model is tagging this. Reload the page in a minute.')}</span>{/if}
+					{#if suggesting}<span role="status" class="text-xs text-zinc-400">{t('The model is tagging this…')}</span>{/if}
+					{#if job?.kind === 'retag' && job.state === 'failed'}<span role="alert" class="text-xs text-red-400">{t('Tagging failed: {e}', { e: job.error ?? '' })}</span>{/if}
+					{#if form && 'busy' in form}<span role="alert" class="text-xs text-red-400">{t('Busy with this picture already')}</span>{/if}
 				</div>
 		{/if}
 		{#each lists as l (l.key)}

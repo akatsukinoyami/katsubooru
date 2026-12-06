@@ -11,6 +11,7 @@ import { retagMedia } from '#lib/server/tagger.ts';
 import { canTranslate, translateMedia, translateNotes } from '#lib/server/translate.ts';
 import { DEEPSEEK_API_KEY } from '#lib/server/config.ts';
 import { msg } from '#lib/i18n.ts';
+import { jobOf, startJob } from '#lib/server/jobs.ts';
 
 const { post, source, note } = schema;
 
@@ -77,7 +78,8 @@ export const load = ({ params, locals, cookies }) => {
 		canSuggest: !!TAGGER_URL && can(locals, 'media.retag'),
 		canTranslate: canTranslate(media.ext) && can(locals, 'notes.edit'),
 		canTranslateNotes: !!DEEPSEEK_API_KEY && can(locals, 'notes.edit'),
-		autoTranslate: cookies.get(AUTO_TRANSLATE_COOKIE) === '1'
+		autoTranslate: cookies.get(AUTO_TRANSLATE_COOKIE) === '1',
+		job: jobOf(media.id)
 	};
 };
 
@@ -107,42 +109,26 @@ export const actions = {
 		}), { behavior: 'immediate' });
 		return { noteSaved: true };
 	},
-	// OCR + DeepSeek, awaited: one page takes seconds. Replaces our earlier translation of it, site notes stay.
-	translate: async ({ params, locals }) => {
+	// OCR + DeepSeek: seconds to minutes, so in the background (jobs.ts). Replaces our earlier translation, site notes stay.
+	translate: ({ params, locals }) => {
 		need(locals, 'notes.edit');
 		const m = viewableMedia(params.id, locals);
 		if (!canTranslate(m.ext)) error(404, 'Not found');
-		try {
-			return { translated: await translateMedia(m, locals.lang) };
-		} catch (e) {
-			console.error(`translate media ${m.id}:`, e);
-			return fail(502, { error: msg('Translation failed: {e}'), vars: { e: e instanceof Error ? e.message : String(e) } });
-		}
+		if (!startJob(m.id, 'translate', () => translateMedia(m, locals.lang))) return fail(409, { busy: true });
 	},
-	autoTranslate: ({ cookies, url }) => {
-		const on = cookies.get(AUTO_TRANSLATE_COOKIE) !== '1';
-		cookies.set(AUTO_TRANSLATE_COOKIE, on ? '1' : '0', { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', maxAge: 60 * 60 * 24 * 365 });
-	},
-	translateNotes: async ({ params, locals }) => {
+	translateNotes: ({ params, locals }) => {
 		if (!DEEPSEEK_API_KEY) error(404, 'Not found');
 		need(locals, 'notes.edit');
 		const m = viewableMedia(params.id, locals);
-		try {
-			return { translated: await translateNotes(m.id, locals.lang) };
-		} catch (e) {
-			console.error(`translate notes of media ${m.id}:`, e);
-			return fail(502, { error: msg('Translation failed: {e}'), vars: { e: e instanceof Error ? e.message : String(e) } });
-		}
+		if (!startJob(m.id, 'translateNotes', () => translateNotes(m.id, locals.lang))) return fail(409, { busy: true });
 	},
 	// Model tags for this media again, now (e.g. the file was fixed). Saved like the worker does.
-	// Not awaited: a big video on the NAS takes minutes, and browsers give up on a request after ~60 s.
-	// shortcut: the page does not learn when it is done (reload); SSE could tell it.
+	// In the background (jobs.ts): a big video on the NAS takes minutes.
 	retag: ({ params, locals }) => {
 		if (!TAGGER_URL) error(404, 'Not found');
 		need(locals, 'media.retag');
 		const m = viewableMedia(params.id, locals);
-		retagMedia(m).then(() => console.log(`retag media ${m.id}: done`), (e) => console.error(`retag media ${m.id}:`, e));
-		return { retagging: true };
+		if (!startJob(m.id, 'retag', () => retagMedia(m))) return fail(409, { busy: true });
 	},
 	// The whole variant group (every rating, no blacklist) becomes one set, in the list order.
 	makeSet: async ({ params, locals, request }) => {
