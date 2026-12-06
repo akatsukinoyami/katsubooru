@@ -193,6 +193,8 @@ export default {
 	'Translate notes': 'Перевести заметки',
 	'Translate notes again': 'Перевести заметки снова',
 	'Translate each page of a set when it opens': 'Переводить каждую страницу сета, когда она открывается',
+	'Show original': 'Показать оригинал',
+	'Show translation': 'Показать перевод',
 	'Auto-translate: on': 'Автоперевод: вкл',
 	'Auto-translate: off': 'Автоперевод: выкл',
 	'Translate the text of the site notes into your language': 'Перевести текст заметок с сайта на ваш язык',

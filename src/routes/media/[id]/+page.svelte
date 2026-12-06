@@ -17,6 +17,9 @@
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	const noteTools = $derived(!isVideo && (data.notes.length > 0 || data.canTranslate));
 	let showNotes = $state(true);
+	// Our translation over the picture, or the text as it was (site note or OCR) to check it.
+	let showOriginal = $state(false);
+	const shownNotes = $derived(data.notes.map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation })));
 	// Auto-translate while reading a set: a page with no translation yet sends its translate form once.
 	// shortcut: a page with no text is read again on each visit (OCR only, DeepSeek is not called); a "no text" mark would stop that.
 	let autoForm = $state<HTMLFormElement>();
@@ -191,7 +194,7 @@
 						</div>
 					{/each}
 				{:else if showNotes && data.notesMode === 'inline'}
-					{#each data.notes as n, i (i)}
+					{#each shownNotes as n, i (i)}
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
 						<!-- A narrow box gets at least 4em (a word or two per line), around the same centre, but stays inside the picture. -->
 						<div use:fit={{ n, pic }}
@@ -202,7 +205,7 @@
 						>{n.body}</div>
 					{/each}
 				{:else if showNotes}
-					{#each data.notes as n, i (i)}
+					{#each shownNotes as n, i (i)}
 						<!-- Box in % of the image, so it follows the shown size. Text shows on hover or focus. -->
 						<button
 							type="button"
@@ -232,6 +235,11 @@
 					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes} disabled={editNotes}>
 						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
 					</button>
+					{/if}
+					{#if showNotes && !editNotes && data.notes.some((n) => n.translation)}
+						<button class="btn btn-ghost btn-sm" onclick={() => (showOriginal = !showOriginal)} aria-pressed={showOriginal}>
+							{showOriginal ? t('Show translation') : t('Show original')}
+						</button>
 					{/if}
 					{#if data.canTranslateNotes && !editNotes && data.notes.some((n) => !n.ocr)}
 						{@const again = data.notes.some((n) => n.translated)}

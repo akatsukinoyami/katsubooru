@@ -39,7 +39,7 @@ export const load = ({ params, locals, cookies }) => {
 	])).values()];
 	const notes = rows.length
 		? db.select({ id: note.id, ocr: note.ocr, translation: note.translation, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
-			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map(({ translation, ...n }) => ({ ...n, translated: !!translation, body: translation ?? noteText(n.body) }))
+			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map((n) => ({ ...n, translated: !!n.translation, body: noteText(n.body) }))
 		: [];
 	// Where each tag comes from: the sites, or a model with its score.
 	const tags = db.all<{ name: string; type: string; count: number; sources: string; site: number }>(sql`

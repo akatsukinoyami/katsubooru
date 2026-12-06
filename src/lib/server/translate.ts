@@ -24,7 +24,7 @@ export async function translateMedia(m: { id: number; sha256: string; ext: strin
 	if (!posts.length) throw new Error('media has no post');
 	db.transaction((tx) => {
 		tx.delete(note).where(and(inArray(note.postId, posts), eq(note.ocr, true))).run();
-		if (done.length) tx.insert(note).values(data.boxes!.map(({ text, ...box }, i) => ({ ...box, postId: posts[0], ocr: true, body: `${done[i]}\n${text}` }))).run();
+		if (done.length) tx.insert(note).values(data.boxes!.map(({ text, ...box }, i) => ({ ...box, postId: posts[0], ocr: true, body: text, translation: done[i] }))).run();
 	}, { behavior: 'immediate' });
 	return done.length;
 }
@@ -57,9 +57,9 @@ export function context(mediaId: number) {
 		const ids = setItems(set.id, true, []).map((i) => i.mediaId);
 		const prev = ids[ids.indexOf(mediaId) - 1];
 		// Our earlier translation of the previous page: same names, same voices.
-		if (prev) ctx.previousPage = db.select({ body: note.body, ocr: note.ocr, translation: note.translation }).from(note)
+		if (prev) ctx.previousPage = db.select({ body: note.body, translation: note.translation }).from(note)
 			.innerJoin(post, eq(post.id, note.postId)).where(eq(post.mediaId, prev)).orderBy(note.id).limit(30).all()
-			.map((n) => (n.ocr || !n.translation ? noteText(n.body) : `${n.translation}\n${noteText(n.body)}`));
+			.map((n) => (n.translation ? `${n.translation}\n${noteText(n.body)}` : noteText(n.body)));
 	}
 	return Object.fromEntries(Object.entries(ctx).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
 }
@@ -75,7 +75,7 @@ async function deepseek(lines: string[], lang: Lang, context: Record<string, unk
 			response_format: { type: 'json_object' },
 			temperature: 1.3, // DeepSeek's advice for translation
 			messages: [
-				{ role: 'system', content: `You translate the text of one manga or illustration page (speech bubbles, notes) into ${LANGS_EN[lang]}. OCR text can have small errors. Keep the tone. "context" (if given) is for you only: use it for names, the gender of the speakers and the story so far; do not translate it. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count.` },
+				{ role: 'system', content: `You translate the text of one manga or illustration page (speech bubbles, notes) into ${LANGS_EN[lang]}. OCR text can have small errors. Keep the tone. "context" (if given) is for you only: use it for names, the gender of the speakers and the story so far; do not translate it. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count. A line is only its translation: never add notes, comments or explanations (e.g. about how you translated a name).` },
 				{ role: 'user', content: JSON.stringify(Object.keys(context).length ? { context, lines } : { lines }) }
 			]
 		})

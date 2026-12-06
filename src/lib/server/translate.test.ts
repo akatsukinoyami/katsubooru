@@ -57,7 +57,7 @@ test('OCR text is translated into notes; translating again replaces only our not
 	const notes = db.select({ body: note.body, ocr: note.ocr, translation: note.translation }).from(note).where(eq(note.postId, p.id)).all();
 	expect(notes).toEqual([
 		{ body: 'site<br>note', ocr: false, translation: 'заметка сайта' },
-		{ body: 'Дождь сегодня.\n今日は雨だね。', ocr: true, translation: null },
-		{ body: 'Не-а\nううん', ocr: true, translation: null }
+		{ body: '今日は雨だね。', ocr: true, translation: 'Дождь сегодня.' },
+		{ body: 'ううん', ocr: true, translation: 'Не-а' }
 	]);
 });
