@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
 	import { msg } from '#lib/i18n.ts';
+	import { ADMIN_PAGES } from '#lib/adminPages.ts';
 
 	let { data, form } = $props();
 	const size = (b: number | null) => (b == null ? '…' : b < 1024 ** 3 ? `${(b / 1024 ** 2).toFixed(0)} MB` : `${(b / 1024 ** 3).toFixed(1)} GB`);
@@ -10,20 +11,13 @@
 	let editing = $state<number | null>(null);
 	// Keep the sort in the action URL: a form post without JS reloads the page from this URL.
 	const act = (name: string) => `?/${name}&sort=${data.sort}`;
-	// The same permissions guard these pages in hooks.server.ts.
-	const PAGES = [
-		{ href: '/admin/sources', icon: 'source', label: msg('Sources and API keys'), perm: 'sources.edit' },
-		{ href: '/admin/tags', icon: 'tags', label: msg('Tags'), perm: 'tags.edit' },
-		{ href: '/admin/maintenance', icon: 'maintenance', label: msg('Maintenance'), perm: 'maintenance' },
-		{ href: '/admin/log', icon: 'log', label: msg('Log'), perm: 'log.view' },
-		{ href: '/admin/users', icon: 'users', label: msg('Users'), perm: 'users.manage' }
-	] as const;
+	const PAGES = ADMIN_PAGES.slice(1);
 </script>
 
 <div class="mb-3 flex flex-wrap items-center gap-1">
 	<h1 class="mb-0 mr-3">{t('Admin')}</h1>
 	{#each PAGES as p (p.href)}
-		{#if data.perms.includes(p.perm)}<a href={p.href} class="btn btn-ghost"><Icon name={p.icon} />{t(p.label)}</a>{/if}
+		{#if data.perms.includes(p.perm)}<a href={p.href} class="btn btn-ghost portrait:hidden"><Icon name={p.icon} />{t(p.label)}</a>{/if}
 	{/each}
 	<span class="flex-1"></span>
 	<span class="text-sm text-zinc-400">{t('media: {media} · posts: {posts} · tags: {tags}', { media: data.totals?.media ?? 0, posts: data.totals?.posts ?? 0, tags: data.totals?.tags ?? 0 })} · {size(data.totals?.bytes ?? 0)}</span>
