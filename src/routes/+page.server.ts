@@ -1,3 +1,4 @@
+import { redirect } from '@sveltejs/kit';
 import { parseQuery } from '#lib/query.ts';
 import { FRAME_COOKIE, parseFrameMode } from '#lib/frames.ts';
 import { can } from '#lib/server/perms.ts';
@@ -11,8 +12,13 @@ export const load = ({ url, locals, cookies }) => {
 	// Blacklisted tags are hidden in SQL, so every page is still full.
 	query.exclude.push(...locals.blacklist);
 	const unsafe = can(locals, 'media.unsafe');
-	// order:random: the seed stays in the page links, so the next page goes on with the same order.
-	const seed = query.order === 'random' ? Number(url.searchParams.get('seed')) || Math.floor(Math.random() * 1e6) + 1 : undefined;
+	// order:random: the seed goes into the URL at once, so Back and the page links keep the same order.
+	const seed = query.order === 'random' ? Number(url.searchParams.get('seed')) || undefined : undefined;
+	if (query.order === 'random' && !seed) {
+		const to = new URL(url);
+		to.searchParams.set('seed', String(Math.floor(Math.random() * 1e6) + 1));
+		redirect(302, to.pathname + to.search);
+	}
 	const media = searchMedia(query, unsafe, page, seed).slice(0, PAGE_SIZE);
 	// A tag or site filter makes a full count read every media. Then count only as far as the page numbers shown;
 	// the last page stays unknown (its button is off). Without such filters (rating only) the count is cheap.
