@@ -6,6 +6,8 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 export const NOTES_COOKIE = 'notes';
 export type NotesMode = 'hover' | 'inline';
 export const NOTES_MODES: NotesMode[] = ['hover', 'inline'];
+// Reading a set: each page translates itself when it opens (no translation yet). Off by default. A cookie.
+export const AUTO_TRANSLATE_COOKIE = 'autotr';
 export const parseNotesMode = (s: string | undefined): NotesMode => (NOTES_MODES.includes(s as NotesMode) ? (s as NotesMode) : 'hover');
 
 /** Danbooru note body (small HTML: <br>, <b>, <tn>...) to plain text. */

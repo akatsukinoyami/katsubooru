@@ -17,6 +17,16 @@
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	const noteTools = $derived(!isVideo && (data.notes.length > 0 || data.canTranslate));
 	let showNotes = $state(true);
+	// Auto-translate while reading a set: a page with no translation yet sends its translate form once.
+	// shortcut: a page with no text is read again on each visit (OCR only, DeepSeek is not called); a "no text" mark would stop that.
+	let autoForm = $state<HTMLFormElement>();
+	let tried = 0;
+	$effect(() => {
+		if (!data.autoTranslate || !data.sets.length || !autoForm || translating || tried === m.id) return;
+		if (data.notes.some((n) => n.translated || n.ocr)) return;
+		tried = m.id;
+		autoForm.requestSubmit();
+	});
 	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 	// Notes over the picture: the biggest font (12–16 px) at which the text fits the note's height.
 	// Still too long at 12 px: the box grows down (min-height) and the text wraps, smaller text is hard to read. Again when the picture resizes.
@@ -225,17 +235,24 @@
 					{/if}
 					{#if data.canTranslateNotes && !editNotes && data.notes.some((n) => !n.ocr)}
 						{@const again = data.notes.some((n) => n.translated)}
-						<form method="POST" action="?/translateNotes" class="contents" use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
+						<form method="POST" action="?/translateNotes" class="contents" bind:this={autoForm} use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
 							<button class="btn btn-ghost btn-sm" disabled={translating} title={t('Translate the text of the site notes into your language')}>
 								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate notes again') : t('Translate notes')}
 							</button>
 						</form>
 					{:else if data.canTranslate && !editNotes}
 						{@const again = data.notes.some((n) => n.ocr)}
-						<form method="POST" action="?/translate" class="contents" use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
+						<form method="POST" action="?/translate" class="contents" bind:this={autoForm} use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
 							<button class="btn btn-ghost btn-sm" disabled={translating}
 								title={again ? t('Read the text and translate again (replaces the earlier translation)') : t('Read the text on the picture and translate it')}>
 								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate again') : t('Translate')}
+							</button>
+						</form>
+					{/if}
+					{#if data.sets.length && (data.canTranslate || data.canTranslateNotes) && !editNotes}
+						<form method="POST" action="?/autoTranslate" class="contents" use:enhance={() => async ({ update }) => update({ reset: false })}>
+							<button class="btn btn-ghost btn-sm" aria-pressed={data.autoTranslate} title={t('Translate each page of a set when it opens')}>
+								<Icon name={data.autoTranslate ? 'translate' : 'translateOff'} />{data.autoTranslate ? t('Auto-translate: on') : t('Auto-translate: off')}
 							</button>
 						</form>
 					{/if}

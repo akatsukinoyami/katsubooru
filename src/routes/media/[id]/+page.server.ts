@@ -5,7 +5,7 @@ import { viewableMedia } from '#lib/server/media.ts';
 import { can, need } from '#lib/server/perms.ts';
 import { ADAPTERS } from '#lib/server/sources/index.ts';
 import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts';
-import { NOTES_COOKIE, noteText, parseNotesMode } from '#lib/text.ts';
+import { AUTO_TRANSLATE_COOKIE, NOTES_COOKIE, noteText, parseNotesMode } from '#lib/text.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
 import { retagMedia } from '#lib/server/tagger.ts';
 import { canTranslate, translateMedia, translateNotes } from '#lib/server/translate.ts';
@@ -76,7 +76,8 @@ export const load = ({ params, locals, cookies }) => {
 		canEditNotes: can(locals, 'notes.edit'),
 		canSuggest: !!TAGGER_URL && can(locals, 'media.retag'),
 		canTranslate: canTranslate(media.ext) && can(locals, 'notes.edit'),
-		canTranslateNotes: !!DEEPSEEK_API_KEY && can(locals, 'notes.edit')
+		canTranslateNotes: !!DEEPSEEK_API_KEY && can(locals, 'notes.edit'),
+		autoTranslate: cookies.get(AUTO_TRANSLATE_COOKIE) === '1'
 	};
 };
 
@@ -117,6 +118,10 @@ export const actions = {
 			console.error(`translate media ${m.id}:`, e);
 			return fail(502, { error: msg('Translation failed: {e}'), vars: { e: e instanceof Error ? e.message : String(e) } });
 		}
+	},
+	autoTranslate: ({ cookies, url }) => {
+		const on = cookies.get(AUTO_TRANSLATE_COOKIE) !== '1';
+		cookies.set(AUTO_TRANSLATE_COOKIE, on ? '1' : '0', { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', maxAge: 60 * 60 * 24 * 365 });
 	},
 	translateNotes: async ({ params, locals }) => {
 		if (!DEEPSEEK_API_KEY) error(404, 'Not found');
