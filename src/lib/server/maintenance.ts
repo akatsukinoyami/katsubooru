@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { existsSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
+import { access } from 'node:fs/promises';
 import { db, schema } from './db/index.ts';
 import { fetchAndStore, mediaPath, recountTags, saveMeta, thumbPath } from './ingest.ts';
 import { ADAPTERS } from './sources/index.ts';
@@ -8,16 +9,20 @@ import type { SitePost } from './sources/types.ts';
 const { media, post, source } = schema;
 
 /** Media whose file is gone from disk, and media no post points to (e.g. after a source was removed). */
-export function scan() {
-	// shortcut: one existsSync per media row. Fine up to ~100k files; add a "last seen on disk" pass if it gets slow.
+export async function scan() {
+	// Async and 64 at a time: over NFS each check is a network round trip, and a sync loop froze the web server.
 	const rows = db.all<{ id: number; sha256: string; ext: string; posts: number }>(sql`
 		SELECT m.id, m.sha256, m.ext, (SELECT count(*) FROM post p WHERE p.media_id = m.id) AS posts FROM media m`);
-	const missing = rows.filter((r) => !existsSync(mediaPath(r.sha256, r.ext)));
+	const missing: typeof rows = [];
+	for (let i = 0; i < rows.length; i += 64) {
+		const part = rows.slice(i, i + 64);
+		const there = await Promise.all(part.map((r) => access(mediaPath(r.sha256, r.ext)).then(() => true, () => false)));
+		part.forEach((r, j) => there[j] || missing.push(r));
+	}
 	return {
 		missing: missing.map((r) => r.id),
 		repairable: missing.filter((r) => r.posts > 0).map((r) => r.id),
-		orphans: rows.filter((r) => r.posts === 0).map((r) => r.id),
-		queued: db.all<{ n: number }>(sql`SELECT count(*) AS n FROM media WHERE needs_repair = 1`)[0].n
+		orphans: rows.filter((r) => r.posts === 0).map((r) => r.id)
 	};
 }
 

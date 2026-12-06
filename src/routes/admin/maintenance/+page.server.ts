@@ -6,18 +6,19 @@ import { msg } from '#lib/i18n.ts';
 
 export const load = async () => ({
 	title: msg('Maintenance'),
-	...scan(),
+	files: scan(), // not awaited: the page shows at once, the file check arrives when done
+	queued: await db.$count(schema.media, eq(schema.media.needsRepair, true)),
 	tagger: !!TAGGER_URL,
 	untagged: await db.$count(schema.media, isNull(schema.media.taggedWith)),
 	tagFailed: await db.$count(schema.media, eq(schema.media.taggedWith, ''))
 });
 
 export const actions = {
-	deleteMissing: () => ({ done: msg('Records without a file deleted: {n}.'), vars: { n: deleteMedia(scan().missing) } }),
-	deleteOrphans: () => ({ done: msg('Records without a post deleted: {n}.'), vars: { n: deleteMedia(scan().orphans) } }),
+	deleteMissing: async () => ({ done: msg('Records without a file deleted: {n}.'), vars: { n: deleteMedia((await scan()).missing) } }),
+	deleteOrphans: async () => ({ done: msg('Records without a post deleted: {n}.'), vars: { n: deleteMedia((await scan()).orphans) } }),
 	// The admin page never calls the sites. The worker downloads within a minute.
-	queueRepair: () => {
-		const ids = scan().repairable;
+	queueRepair: async () => {
+		const ids = (await scan()).repairable;
 		if (ids.length) db.update(schema.media).set({ needsRepair: true }).where(inArray(schema.media.id, ids)).run();
 		return { done: msg('Files queued: {n}. The worker downloads them within a minute.'), vars: { n: ids.length } };
 	},

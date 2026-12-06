@@ -98,6 +98,7 @@ export default {
 	'Records with the file missing on disk:': 'Записи, у которых нет файла на диске:',
 	'(can be downloaded again: {n})': '(можно скачать снова: {n})',
 	'Records with no post (their source was removed):': 'Записи без поста (их источник удалён):',
+	'Checking the files on disk…': 'Проверяю файлы на диске…',
 	'Waiting for the worker to download:': 'Ждут скачивания воркером:',
 	'Waiting for the tagger model:': 'Ждут модель-тегер:',
 	'The model could not read:': 'Модель не смогла прочитать:',
