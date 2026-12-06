@@ -1,16 +1,10 @@
-import { desc, eq } from 'drizzle-orm';
-import { db, schema } from '#lib/server/db/index.ts';
 import { msg } from '#lib/i18n.ts';
-import { workerStatus } from '#lib/server/workerStatus.ts';
-
-const { log } = schema;
+import { TAGGER_URL } from '#lib/server/config.ts';
+import { logLines } from './lines.ts';
+import { taggerStatus, workerStatus } from '#lib/server/workerStatus.ts';
 
 export const load = async ({ url }) => {
 	const errors = url.searchParams.has('errors');
-	return {
-		title: msg('Log'),
-		errors,
-		worker: await workerStatus(),
-		lines: db.select().from(log).where(errors ? eq(log.level, 'error') : undefined).orderBy(desc(log.id)).limit(500).all()
-	};
+	const [worker, tagger] = await Promise.all([workerStatus(), taggerStatus()]);
+	return { title: msg('Log'), errors, worker, tagger, hasTagger: !!TAGGER_URL, lines: logLines(errors, 0) };
 };

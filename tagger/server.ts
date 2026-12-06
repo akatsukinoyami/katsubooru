@@ -52,13 +52,19 @@ async function tag(file: Uint8Array) {
 		.sort((a, b) => b.score - a.score);
 }
 
+// Requests in work now, for the admin log page (GET /).
+const busy = { tag: 0, ocr: 0 };
+const started = Date.now();
+
 Bun.serve({
 	port: PORT,
 	maxRequestBodySize: 200 * 1024 * 1024,
 	async fetch(req) {
 		const url = new URL(req.url);
-		if (req.method === 'GET' && url.pathname === '/') return Response.json({ model: MODEL });
+		if (req.method === 'GET' && url.pathname === '/') return Response.json({ model: MODEL, ep: EP, busy, upMs: Date.now() - started });
 		if (req.method !== 'POST' || !['/tag', '/ocr'].includes(url.pathname)) return new Response('Not found', { status: 404 });
+		const kind = url.pathname === '/ocr' ? 'ocr' : 'tag';
+		busy[kind]++;
 		try {
 			const file = new Uint8Array(await req.arrayBuffer());
 			if (url.pathname === '/ocr') {
@@ -69,6 +75,8 @@ Bun.serve({
 			return Response.json({ model: MODEL, tags: await tag(file) });
 		} catch (e) {
 			return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 });
+		} finally {
+			busy[kind]--;
 		}
 	}
 });
