@@ -26,7 +26,7 @@ export const ROLE_PERMS: Record<Role, Perm[]> = {
 	owner: ['media.unsafe', 'media.retag', 'sets.edit', 'subs.edit', 'subs.check', 'sources.edit', 'tags.edit', 'maintenance', 'log.view', 'users.manage', 'admins.manage']
 };
 
-export const can = (locals: { role: Role }, perm: Perm) => ROLE_PERMS[locals.role].includes(perm);
+export const can = (locals: { role: Role }, perm: Perm) => (ROLE_PERMS[locals.role] ?? []).includes(perm);
 
 /** Stops the request with 403 when the viewer does not have the permission. */
 export function need(locals: { role: Role }, perm: Perm) {

@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { checkLogin, endSession, hasUsers, makeFirstAdmin, sessionUser, setPassword, startSession } from './auth';
+import { checkLogin, endSession, hasUsers, makeFirstOwner, sessionUser, setPassword, startSession } from './auth';
 import { db, schema } from './db';
 import { can, canManage } from './perms';
 
 test('first account is owner, only once; sessions log in and out; a new password ends other sessions', async () => {
 	expect(hasUsers()).toBe(false);
-	const id = (await makeFirstAdmin('boss', 'password1'))!;
+	const id = (await makeFirstOwner('boss', 'password1'))!;
 	expect(id).toBeNumber();
-	expect(await makeFirstAdmin('second', 'password2')).toBeUndefined();
+	expect(await makeFirstOwner('second', 'password2')).toBeUndefined();
 
 	expect(await checkLogin('boss', 'wrong-pass')).toBeUndefined();
 	expect(await checkLogin('boss', 'password1')).toBe(id);

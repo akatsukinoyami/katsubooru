@@ -58,3 +58,10 @@ export async function readJson<T>(res: Response): Promise<T | null> {
 	if (typeof v === 'string') throw new Error(v);
 	return v as T;
 }
+
+/** readJson for answers that are never empty. */
+export async function needJson<T>(res: Response): Promise<T> {
+	const v = await readJson<T>(res);
+	if (v == null) throw new Error('the site sent an empty answer');
+	return v;
+}

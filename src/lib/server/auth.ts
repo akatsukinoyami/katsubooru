@@ -21,15 +21,16 @@ export function badAccount(name: string, password: string) {
 }
 
 export const hashPassword = (p: string) => Bun.password.hash(p);
+const dummyHash = hashPassword(randomBytes(16).toString('hex'));
 
 export const hasUsers = () => !!db.select({ id: user.id }).from(user).limit(1).get();
 
-/** ADMIN_PASSWORD from .env guards making the first account. Empty = anyone who opens /login first. */
+/** ADMIN_PASSWORD from .env guards making the first account. Empty = no one can make it. */
 export const setupKeyOk = (k: string) =>
-	ADMIN_PASSWORD === '' || (k.length === ADMIN_PASSWORD.length && timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_PASSWORD)));
+	ADMIN_PASSWORD !== '' && timingSafeEqual(Buffer.from(sha256(k), 'hex'), Buffer.from(sha256(ADMIN_PASSWORD), 'hex'));
 
 /** The first account, as owner. undefined when an account already exists (two tabs at the same time). */
-export async function makeFirstAdmin(name: string, password: string) {
+export async function makeFirstOwner(name: string, password: string) {
 	const passHash = await hashPassword(password);
 	return db.transaction((tx) => {
 		if (tx.select({ id: user.id }).from(user).limit(1).get()) return;
@@ -41,7 +42,8 @@ export async function makeFirstAdmin(name: string, password: string) {
 export async function checkLogin(name: string, password: string) {
 	const u = db.select().from(user).where(eq(user.name, name)).get();
 	// shortcut: no limit on tries. Argon2 makes each try slow; add a limit if the site is open to the internet.
-	if (u && (await Bun.password.verify(password, u.passHash))) return u.id;
+	// An unknown name costs the same verify, so the answer time does not tell which names exist.
+	if (await Bun.password.verify(password, u?.passHash ?? (await dummyHash))) return u?.id;
 }
 
 /** New session for the user. Returns the cookie token. */

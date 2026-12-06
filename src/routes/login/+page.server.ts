@@ -1,8 +1,8 @@
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
-import { badAccount, checkLogin, hasUsers, makeFirstAdmin, SESSION_COOKIE, SESSION_DAYS, setupKeyOk, startSession } from '#lib/server/auth.ts';
+import { badAccount, checkLogin, hasUsers, makeFirstOwner, SESSION_COOKIE, SESSION_DAYS, setupKeyOk, startSession } from '#lib/server/auth.ts';
 import { ADMIN_PASSWORD } from '#lib/server/config.ts';
 
-// No account yet: this page makes the first one (admin) instead of logging in.
+// No account yet: this page makes the first one (owner) instead of logging in.
 export const load = () => ({ title: 'Log in', setup: !hasUsers(), needKey: ADMIN_PASSWORD !== '' });
 
 function logIn(cookies: Cookies, url: URL, userId: number): never {
@@ -26,10 +26,12 @@ export const actions = {
 	},
 	setup: async ({ request, cookies, url }) => {
 		const { name, password, key } = await read(request);
-		if (!setupKeyOk(key)) return fail(400, { error: 'Wrong ADMIN_PASSWORD.', name });
+		// First: after setup, the key check must not answer guesses of ADMIN_PASSWORD.
+		if (hasUsers()) return fail(400, { error: 'An account exists already. Log in.', name });
+		if (!setupKeyOk(key)) return fail(400, { error: ADMIN_PASSWORD ? 'Wrong ADMIN_PASSWORD.' : 'Set ADMIN_PASSWORD in .env and restart first.', name });
 		const bad = badAccount(name, password);
 		if (bad) return fail(400, { error: bad, name });
-		const id = await makeFirstAdmin(name, password);
+		const id = await makeFirstOwner(name, password);
 		if (!id) return fail(400, { error: 'An account exists already. Log in.', name });
 		logIn(cookies, url, id);
 	}

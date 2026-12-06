@@ -5,8 +5,9 @@
 </script>
 
 <form method="POST" action={data.setup ? '?/setup' : '?/login'} class="card mx-auto mt-12 grid max-w-xs gap-3">
-	<h1 class="mb-0">{data.setup ? 'Make the admin account' : 'Log in'}</h1>
-	{#if data.setup}<p class="text-sm text-zinc-400">There is no account yet. This one will be the admin.</p>{/if}
+	<h1 class="mb-0">{data.setup ? 'Make the owner account' : 'Log in'}</h1>
+	{#if data.setup}<p class="text-sm text-zinc-400">There is no account yet. This one will be the owner: the admin who can also make admins.</p>{/if}
+	{#if data.setup && !data.needKey}<p role="alert" class="text-sm text-red-400">Set ADMIN_PASSWORD in .env and restart first.</p>{/if}
 	<label class={field}>Name
 		<input class="input" name="name" value={form?.name ?? ''} autocomplete="username" required />
 	</label>

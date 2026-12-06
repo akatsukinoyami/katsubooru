@@ -17,6 +17,8 @@ import { saveAliasPairs, siteTags } from './lib/server/aliases';
 import { tagMedia } from './lib/server/tagger';
 
 const { source, subscription, subState, log } = schema;
+// The worker can wait longer for the web app's write lock than the web app may (db/index.ts).
+db.$client.run('PRAGMA busy_timeout = 30000');
 const LOOP_MS = 60_000;
 const LOG_KEEP = 5000;
 

@@ -1,6 +1,6 @@
 import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
-import { politeFetch, readJson } from './http';
+import { needJson, politeFetch } from './http';
 import { unknownTags } from './tagTypes';
 import type { Adapter, SiteMeta, SitePool, SitePost, SourceRow } from './types';
 
@@ -94,7 +94,7 @@ async function fetchNotes(src: SourceRow, postIds: number[]) {
 }
 
 async function get<T>(src: SourceRow, url: URL) {
-	return (await readJson<T>(await politeFetch(src.id, e621.minIntervalMs, url, e621.headers(src))))!;
+	return await needJson<T>(await politeFetch(src.id, e621.minIntervalMs, url, e621.headers(src)));
 }
 
 // Site rule: max 2 req/s, and a User-Agent that names the project and the user.

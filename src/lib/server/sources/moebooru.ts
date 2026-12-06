@@ -1,5 +1,5 @@
 import type { Rating } from '../db/schema';
-import { politeFetch, readJson } from './http';
+import { needJson, politeFetch } from './http';
 import type { Adapter, SiteMeta, SitePool, SitePost, SourceRow } from './types';
 
 // Moebooru: yande.re, konachan.com (konachan.net = safe-only copy). See docs/sources/moebooru.md.
@@ -54,7 +54,7 @@ type V2 = { posts: MoePost[]; tags?: Record<string, string>; pool_posts?: { pool
 async function get<T>(src: SourceRow, path: string, params: Record<string, string>) {
 	const url = new URL(path, src.baseUrl);
 	url.search = new URLSearchParams(params).toString();
-	return (await readJson<T>(await politeFetch(src.id, moebooru.minIntervalMs, url)))!;
+	return await needJson<T>(await politeFetch(src.id, moebooru.minIntervalMs, url));
 }
 
 // No rate limit is published. 1 req/s, same as the other sites.

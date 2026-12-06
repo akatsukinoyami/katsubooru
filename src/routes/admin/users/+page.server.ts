@@ -39,7 +39,9 @@ export const actions = {
 		if (bad) return fail(400, { error: bad, name });
 		if (!canManage(locals, role!)) return fail(403, { error: `You may not make ${role} accounts.`, name });
 		if (db.select({ id: user.id }).from(user).where(eq(user.name, name)).get()) return fail(400, { error: `"${name}" exists already`, name });
-		db.insert(user).values({ name, role, passHash: await hashPassword(password) }).run();
+		// Two adds at once both pass the check above: the unique name decides.
+		const added = db.insert(user).values({ name, role, passHash: await hashPassword(password) }).onConflictDoNothing().returning({ id: user.id }).get();
+		if (!added) return fail(400, { error: `"${name}" exists already`, name });
 		return { done: `Added ${name}.` };
 	},
 	role: async ({ request, locals }) => {

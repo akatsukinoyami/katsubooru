@@ -1,6 +1,6 @@
 import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
-import { politeFetch, readJson } from './http';
+import { needJson, politeFetch } from './http';
 import type { Adapter, SitePool, SitePost, SourceRow } from './types';
 
 type DanbooruPost = {
@@ -78,7 +78,7 @@ const auth = (src: SourceRow) => ({ Authorization: `Basic ${btoa(`${src.apiUser}
 async function ensureUserId(src: SourceRow) {
 	if (!src.apiUser || !src.apiKey || userIds.has(userKey(src))) return;
 	const res = await politeFetch(src.id, danbooru.minIntervalMs, new URL('/profile.json', src.baseUrl), auth(src));
-	const { id } = (await readJson<{ id?: number }>(res))!;
+	const { id } = await needJson<{ id?: number }>(res);
 	if (typeof id !== 'number') throw new Error('Danbooru login failed: /profile.json has no user id');
 	userIds.set(userKey(src), id);
 }
@@ -106,7 +106,7 @@ export const danbooru: Adapter = {
 		url.searchParams.set('only', 'id,name,post_ids');
 		await ensureUserId(src);
 		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src));
-		const raw = (await readJson<{ id: number; name: string; post_ids: number[] }[]>(res))!;
+		const raw = await needJson<{ id: number; name: string; post_ids: number[] }[]>(res);
 		return raw.map((p): SitePool => ({ id: p.id, title: p.name.replaceAll('_', ' '), postIds: p.post_ids }));
 	},
 	async fetchAfter(src, query, afterId) {
@@ -118,7 +118,7 @@ export const danbooru: Adapter = {
 		url.searchParams.set('only', ONLY);
 		await ensureUserId(src);
 		const res = await politeFetch(src.id, danbooru.minIntervalMs, url, danbooru.headers(src));
-		const raw = (await readJson<DanbooruPost[]>(res))!;
+		const raw = await needJson<DanbooruPost[]>(res);
 		return {
 			posts: raw.map(mapDanbooru).filter((p): p is SitePost => p !== null),
 			lastId: raw.reduce((m, p) => Math.max(m, p.id), afterId)

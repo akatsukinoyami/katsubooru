@@ -47,7 +47,8 @@ async function frames(file: string) {
 		// The duration can be longer than the last frame: skip a time with no frame.
 		if (png) out.push(png);
 	}
-	if (!out.length) throw new BadInput('ffmpeg: no frame');
+	// A video needs 2 frames: secondBest() then keeps only tags two frames agree on.
+	if (out.length < (len ? 2 : 1)) throw new BadInput(`ffmpeg: ${out.length} frames`);
 	return out;
 }
 

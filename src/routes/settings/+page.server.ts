@@ -17,9 +17,10 @@ export const actions = {
 	save: async ({ request, cookies, url, locals }) => {
 		const f = await request.formData();
 		const opts = { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', maxAge: 60 * 60 * 24 * 365 } as const;
-		const blacklist = parseBlacklist(String(f.get('blacklist') ?? '')).join(' ');
+		// Same cap as the cookie: every search binds each tag.
+		const blacklist = parseBlacklist(String(f.get('blacklist') ?? '')).join(' ').slice(0, 3500);
 		if (locals.user) db.update(schema.user).set({ blacklist }).where(eq(schema.user.id, locals.user.id)).run();
-		else cookies.set(BLACKLIST_COOKIE, blacklist.slice(0, 3500), opts);
+		else cookies.set(BLACKLIST_COOKIE, blacklist, opts);
 		cookies.set(FRAME_COOKIE, parseFrameMode(String(f.get('frame'))), opts);
 		return { saved: true };
 	},

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { politeFetch, readJson } from './http';
+import { needJson, politeFetch, readJson } from './http';
 
 test('two callers for one site at once still keep its pace', async () => {
 	const hits: number[] = [];
@@ -20,4 +20,9 @@ test('readJson', async () => {
 	expect(await readJson(new Response('[1]'))).toEqual([1]);
 	await expect(readJson(new Response('"Missing authentication"'))).rejects.toThrow('Missing authentication');
 	await expect(readJson(new Response('<html><title>Just a moment...</title>'))).rejects.toThrow('web page "Just a moment..."');
+});
+
+test('needJson', async () => {
+	await expect(needJson(new Response(''))).rejects.toThrow('empty answer');
+	expect(await needJson(new Response('{"a":1}'))).toEqual({ a: 1 });
 });
