@@ -4,6 +4,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg mesa-vul
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
-COPY server.ts ./
+COPY server.ts ocr.ts ./
 ENV MODELS_DIR=/models
 CMD ["bun", "server.ts"]

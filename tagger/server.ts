@@ -1,23 +1,29 @@
-// Tagger service: POST an image (or a video frame: KatsuBooru cuts them), get Danbooru tags with scores. Runs on its own machine.
+// Tagger service: POST an image (or a video frame: KatsuBooru cuts them), get Danbooru tags with scores. Also /ocr (ocr.ts).
 // Run: docker compose up -d (see README.md). It downloads the model on the first start.
 import * as ort from 'onnxruntime-node';
 import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { ocr } from './ocr.ts';
 
 const MODEL = process.env.MODEL ?? 'SmilingWolf/wd-swinv2-tagger-v3';
-const DIR = `${process.env.MODELS_DIR ?? 'models'}/${MODEL.replace('/', '__')}`;
 const PORT = Number(process.env.PORT ?? 8790);
 const MIN_SCORE = 0.2; // lower ones are noise; the client picks its own cut above this
 const S = 448; // model input size
 
-for (const f of ['model.onnx', 'selected_tags.csv']) {
-	if (existsSync(`${DIR}/${f}`)) continue;
-	mkdirSync(DIR, { recursive: true });
-	console.log(`downloading ${MODEL}/${f}`);
-	const res = await fetch(`https://huggingface.co/${MODEL}/resolve/main/${f}`, { headers: { 'User-Agent': 'KatsuBooru/0.1' } });
-	if (!res.ok) throw new Error(`${res.status} for ${f}`);
-	await Bun.write(`${DIR}/${f}.part`, res);
-	renameSync(`${DIR}/${f}.part`, `${DIR}/${f}`); // a cut download never looks finished
+/** Hugging Face files into MODELS_DIR (once). Returns the model's folder. */
+async function get(model: string, files: string[]) {
+	const dir = `${process.env.MODELS_DIR ?? 'models'}/${model.replace('/', '__')}`;
+	for (const f of files) {
+		if (existsSync(`${dir}/${f}`)) continue;
+		mkdirSync(dir, { recursive: true });
+		console.log(`downloading ${model}/${f}`);
+		const res = await fetch(`https://huggingface.co/${model}/resolve/main/${f}`, { headers: { 'User-Agent': 'KatsuBooru/0.1' } });
+		if (!res.ok) throw new Error(`${res.status} for ${f}`);
+		await Bun.write(`${dir}/${f}.part`, res);
+		renameSync(`${dir}/${f}.part`, `${dir}/${f}`); // a cut download never looks finished
+	}
+	return dir;
 }
+const DIR = await get(MODEL, ['model.onnx', 'selected_tags.csv']);
 
 // category: 0 general, 4 character, 9 rating (general/sensitive/questionable/explicit)
 const TAGS = (await Bun.file(`${DIR}/selected_tags.csv`).text()).trim().split('\n').slice(1).map((l) => {
@@ -52,9 +58,15 @@ Bun.serve({
 	async fetch(req) {
 		const url = new URL(req.url);
 		if (req.method === 'GET' && url.pathname === '/') return Response.json({ model: MODEL });
-		if (req.method !== 'POST' || url.pathname !== '/tag') return new Response('Not found', { status: 404 });
+		if (req.method !== 'POST' || !['/tag', '/ocr'].includes(url.pathname)) return new Response('Not found', { status: 404 });
 		try {
-			return Response.json({ model: MODEL, tags: await tag(new Uint8Array(await req.arrayBuffer())) });
+			const file = new Uint8Array(await req.arrayBuffer());
+			if (url.pathname === '/ocr') {
+				const [w, h] = ['w', 'h'].map((k) => Number(url.searchParams.get(k)));
+				if (!(w > 0 && h > 0)) throw new Error('w and h (picture size) are needed');
+				return Response.json({ boxes: await ocr(file, w, h, get, EP) });
+			}
+			return Response.json({ model: MODEL, tags: await tag(file) });
 		} catch (e) {
 			return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 });
 		}

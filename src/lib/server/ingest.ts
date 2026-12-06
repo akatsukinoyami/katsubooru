@@ -91,7 +91,7 @@ export function saveMeta(tx: Tx, postId: number, meta: SiteMeta | undefined) {
 		})
 		.where(eq(post.id, postId))
 		.run();
-	tx.delete(note).where(eq(note.postId, postId)).run();
+	tx.delete(note).where(and(eq(note.postId, postId), eq(note.ocr, false))).run(); // our OCR notes stay
 	if (meta.notes.length) tx.insert(note).values(meta.notes.map((n) => ({ ...n, postId }))).run();
 }
 

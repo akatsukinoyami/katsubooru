@@ -12,6 +12,7 @@
 	let { data, form } = $props();
 	let naming = $state(false);
 	let suggesting = $state(false);
+	let translating = $state(false);
 	const m = $derived(data.media);
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	let showNotes = $state(true);
@@ -213,12 +214,25 @@
 		{/if}
 		</div>
 		<div bind:clientHeight={below} bind:this={strips}>
-		{#if !isVideo && data.notes.length}
+		{#if !isVideo && (data.notes.length || data.canTranslate)}
 				<div class="mt-1 flex flex-wrap items-center gap-1 text-sm">
+					{#if data.notes.length}
 					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes} disabled={editNotes}>
 						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
 					</button>
-					{#if data.canEditNotes}
+					{/if}
+					{#if data.canTranslate && !editNotes}
+						{@const again = data.notes.some((n) => n.ocr)}
+						<form method="POST" action="?/translate" class="contents" use:enhance={() => { translating = true; return async ({ update }) => { await update({ reset: false }); translating = false; showNotes = true; }; }}>
+							<button class="btn btn-ghost btn-sm" disabled={translating}
+								title={again ? t('Read the text and translate again (replaces the earlier translation)') : t('Read the text on the picture and translate it')}>
+								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate again') : t('Translate')}
+							</button>
+						</form>
+					{/if}
+					{#if form && 'translated' in form}<span role="status" class="text-xs text-zinc-400">{t('Text boxes translated: {n}', { n: form.translated })}</span>{/if}
+					{#if form?.error && form.vars?.e}<span role="alert" class="text-xs text-red-400">{t(form.error, form.vars)}</span>{/if}
+					{#if data.notes.length && data.canEditNotes}
 						{#if !editNotes}
 							<button class="btn btn-ghost btn-sm" onclick={() => { editNotes = true; showNotes = true; }} title={t('Move and resize notes')} aria-label={t('Move and resize notes')}><Icon name="edit" /></button>
 						{:else}

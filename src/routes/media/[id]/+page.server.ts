@@ -8,6 +8,7 @@ import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts'
 import { NOTES_COOKIE, noteText, parseNotesMode } from '#lib/text.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
 import { retagMedia } from '#lib/server/tagger.ts';
+import { canTranslate, translateMedia } from '#lib/server/translate.ts';
 import { msg } from '#lib/i18n.ts';
 
 const { post, source, note } = schema;
@@ -36,7 +37,7 @@ export const load = ({ params, locals, cookies }) => {
 		{ title: p.commentTitle, body: p.commentBody, titleEn: p.commentTitleEn, bodyEn: p.commentBodyEn }
 	])).values()];
 	const notes = rows.length
-		? db.select({ id: note.id, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
+		? db.select({ id: note.id, ocr: note.ocr, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
 			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map((n) => ({ ...n, body: noteText(n.body) }))
 		: [];
 	// Where each tag comes from: the sites, or a model with its score.
@@ -72,7 +73,8 @@ export const load = ({ params, locals, cookies }) => {
 		variants: keep(variants, media.id, inSets),
 		canFetch: can(locals, 'sets.edit'),
 		canEditNotes: can(locals, 'notes.edit'),
-		canSuggest: !!TAGGER_URL && can(locals, 'media.retag')
+		canSuggest: !!TAGGER_URL && can(locals, 'media.retag'),
+		canTranslate: canTranslate(media.ext) && can(locals, 'notes.edit')
 	};
 };
 
@@ -101,6 +103,18 @@ export const actions = {
 			if (!tx.update(note).set(box).where(and(eq(note.id, id), inArray(note.postId, posts))).returning({ id: note.id }).get()) error(404, 'Not found');
 		}), { behavior: 'immediate' });
 		return { noteSaved: true };
+	},
+	// OCR + DeepSeek, awaited: one page takes seconds. Replaces our earlier translation of it, site notes stay.
+	translate: async ({ params, locals }) => {
+		need(locals, 'notes.edit');
+		const m = viewableMedia(params.id, locals);
+		if (!canTranslate(m.ext)) error(404, 'Not found');
+		try {
+			return { translated: await translateMedia(m, locals.lang) };
+		} catch (e) {
+			console.error(`translate media ${m.id}:`, e);
+			return fail(502, { error: msg('Translation failed: {e}'), vars: { e: e instanceof Error ? e.message : String(e) } });
+		}
 	},
 	// Model tags for this media again, now (e.g. the file was fixed). Saved like the worker does.
 	// Not awaited: a big video on the NAS takes minutes, and browsers give up on a request after ~60 s.

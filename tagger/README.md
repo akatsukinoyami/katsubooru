@@ -14,6 +14,10 @@ Then on the NAS, in `.env`: `TAGGER_URL=http://<this machine's IP>:8790`.
 - `GET /` → `{"model": ...}` (is it up?)
 - `POST /tag` with the file as the body → `{"tags": [{"name", "category", "score"}]}`.
   Category: 0 general, 4 character, 9 rating. Tags below 0.2 are left out.
+- `POST /ocr?w=<width>&h=<height>` with a picture → `{"boxes": [{"x", "y", "width", "height", "text"}]}`.
+  Text boxes (`ogkalu/comic-text-and-bubble-detector`) read by manga-ocr (`l0wgear/manga-ocr-2025-onnx`), Japanese.
+  The models (~150 MB) download on the first /ocr request.
+- `TAGGER_EP=webgpu` env: run on the GPU (Vulkan; pass `/dev/dri` into the container).
 - `MODEL` env: another WD v3 model, e.g. `SmilingWolf/wd-eva02-large-tagger-v3` (better, ~3× slower).
 
 No password: keep port 8790 inside your home network.

@@ -160,7 +160,9 @@ export const note = sqliteTable(
 		y: integer('y').notNull(),
 		width: integer('width').notNull(),
 		height: integer('height').notNull(),
-		body: text('body').notNull()
+		body: text('body').notNull(),
+		// Ours: read by OCR and translated (translate.ts), not from the site. "Translate again" replaces only these.
+		ocr: integer('ocr', { mode: 'boolean' }).notNull().default(false)
 	},
 	(t) => [index('note_post').on(t.postId)]
 );

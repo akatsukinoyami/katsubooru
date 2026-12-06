@@ -1,0 +1,1 @@
+ALTER TABLE `note` ADD `ocr` integer DEFAULT false NOT NULL;

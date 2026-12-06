@@ -64,7 +64,7 @@ const stillHashes = () => db.select({ id: media.id, phash: media.phash, width: m
 
 type MediaRow = typeof media.$inferSelect;
 // Videos and gifs: one frame says too little. shortcut: never merged; compare a few frames if video dupes pile up.
-const STILL = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']);
+export const STILL = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']);
 const SAME_BLOCK = 12; // max worstBlock for one picture: recompression gives up to ~7, a small edit 15+ (PLAN.md)
 
 /** The file to keep: more pixels, then lossless, then the bigger file. */

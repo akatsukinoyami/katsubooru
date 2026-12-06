@@ -1,0 +1,47 @@
+import { afterEach, expect, test } from 'bun:test';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { db, schema } from './db';
+import { mediaPath } from './ingest';
+import { translateMedia } from './translate';
+
+const { source, media, post, note } = schema;
+const realFetch = globalThis.fetch;
+afterEach(() => (globalThis.fetch = realFetch));
+
+test('OCR text is translated into notes; translating again replaces only our notes', async () => {
+	const [s] = db.insert(source).values({ kind: 'danbooru', name: 'tr', baseUrl: 'https://tr' }).returning().all();
+	const sha256 = 'translate'.padEnd(64, '0');
+	mkdirSync(dirname(mediaPath(sha256, 'png')), { recursive: true });
+	await Bun.write(mediaPath(sha256, 'png'), 'png');
+	const [m] = db.insert(media).values({ sha256, md5: 'tr', ext: 'png', width: 900, height: 1200, size: 3, rating: 'g' }).returning().all();
+	const [p] = db.insert(post).values({ sourceId: s.id, sourcePostId: 1, md5: 'tr', mediaId: m.id, rating: 'g' }).returning().all();
+	db.insert(note).values({ postId: p.id, x: 0, y: 0, width: 10, height: 10, body: 'site note' }).run();
+
+	const asked: string[] = [];
+	const ocr = Bun.serve({ port: 18790, fetch: (req) => (asked.push(new URL(req.url).search), Response.json({ boxes: [
+		{ x: 600, y: 140, width: 170, height: 380, text: '今日は雨だね。' },
+		{ x: 115, y: 346, width: 156, height: 306, text: 'ううん' }
+	] })) });
+	let sent = '';
+	globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+		if (!String(url).startsWith('https://api.deepseek.com/')) return realFetch(url, init);
+		sent = String(init?.body);
+		return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: ['Дождь сегодня.', 'Не-а'] }) } }] });
+	}) as typeof fetch;
+	try {
+		expect(await translateMedia(m, 'ru')).toBe(2);
+		expect(await translateMedia(m, 'ru')).toBe(2);
+	} finally {
+		ocr.stop(true);
+	}
+	expect(asked[0]).toBe('?w=900&h=1200');
+	expect(JSON.parse(JSON.parse(sent).messages[1].content)).toEqual({ lines: ['今日は雨だね。', 'ううん'] });
+	const notes = db.select({ body: note.body, ocr: note.ocr }).from(note).where(eq(note.postId, p.id)).all();
+	expect(notes).toEqual([
+		{ body: 'site note', ocr: false },
+		{ body: 'Дождь сегодня.\n今日は雨だね。', ocr: true },
+		{ body: 'Не-а\nううん', ocr: true }
+	]);
+});
