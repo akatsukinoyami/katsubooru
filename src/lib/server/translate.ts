@@ -1,12 +1,12 @@
 // "Translate" button: the tagger reads the text on the picture locally (tagger/ocr.ts), DeepSeek translates
 // only that text (the picture never leaves home), the result is saved as notes of the media's first post.
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { DEEPSEEK_API_KEY, DEEPSEEK_MODEL, TAGGER_URL } from './config';
 import { db, schema } from './db';
 import { mediaPath } from './ingest';
 import type { Lang } from '../i18n';
 import { noteText } from '../text';
-import { STILL } from './sets';
+import { setItems, setsOfMedia, STILL } from './sets';
 
 const { note, post } = schema;
 type Box = { x: number; y: number; width: number; height: number; text: string };
@@ -19,7 +19,7 @@ export async function translateMedia(m: { id: number; sha256: string; ext: strin
 	});
 	const data = (await res.json()) as { boxes?: Box[]; error?: string };
 	if (!res.ok || !data.boxes) throw new Error(`ocr: ${data.error ?? res.status}`);
-	const done = data.boxes.length ? await deepseek(data.boxes.map((b) => b.text), lang) : [];
+	const done = data.boxes.length ? await deepseek(data.boxes.map((b) => b.text), lang, context(m.id)) : [];
 	const posts = db.select({ id: post.id }).from(post).where(eq(post.mediaId, m.id)).orderBy(post.id).all().map((p) => p.id);
 	if (!posts.length) throw new Error('media has no post');
 	db.transaction((tx) => {
@@ -34,13 +34,38 @@ export async function translateNotes(mediaId: number, lang: Lang) {
 	const notes = db.select({ id: note.id, body: note.body }).from(note).innerJoin(post, eq(post.id, note.postId))
 		.where(and(eq(post.mediaId, mediaId), eq(note.ocr, false))).orderBy(note.id).all();
 	if (!notes.length) return 0;
-	const done = await deepseek(notes.map((n) => noteText(n.body)), lang);
+	const done = await deepseek(notes.map((n) => noteText(n.body)), lang, context(mediaId));
 	db.transaction((tx) => notes.forEach((n, i) => tx.update(note).set({ translation: done[i] }).where(eq(note.id, n.id)).run()), { behavior: 'immediate' });
 	return notes.length;
 }
 
+// Tags that say who is on the page: the gender of the speakers decides the verb forms in Russian.
+const WHO = /^(\d|6\+)(girl|boy)s?$|^multiple_(girls|boys)$|^(male|female|intersex|futanari|otoko_no_ko|yuri|yaoi|male_focus|female_focus)$/;
+
+/** What the translator needs besides the lines: characters, series, who is on the page, the set and its previous page.
+ * Only tag names and our earlier text go out, never the picture. */
+export function context(mediaId: number) {
+	const tags = db.all<{ name: string; type: string }>(sql`
+		SELECT DISTINCT t.name, t.type FROM tag t WHERE t.id IN (
+			SELECT pt.tag_id FROM post p JOIN post_tag pt ON pt.post_id = p.id WHERE p.media_id = ${mediaId}
+			UNION SELECT tag_id FROM auto_tag WHERE media_id = ${mediaId})`);
+	const names = (type: string) => tags.filter((t) => t.type === type).map((t) => t.name.replaceAll('_', ' '));
+	const ctx: Record<string, unknown> = { characters: names('character'), series: names('copyright'), people: tags.filter((t) => t.type === 'general' && WHO.test(t.name)).map((t) => t.name) };
+	const set = setsOfMedia(mediaId)[0];
+	if (set) {
+		ctx.comic = set.title;
+		const ids = setItems(set.id, true, []).map((i) => i.mediaId);
+		const prev = ids[ids.indexOf(mediaId) - 1];
+		// Our earlier translation of the previous page: same names, same voices.
+		if (prev) ctx.previousPage = db.select({ body: note.body, ocr: note.ocr, translation: note.translation }).from(note)
+			.innerJoin(post, eq(post.id, note.postId)).where(eq(post.mediaId, prev)).orderBy(note.id).limit(30).all()
+			.map((n) => (n.ocr || !n.translation ? noteText(n.body) : `${n.translation}\n${noteText(n.body)}`));
+	}
+	return Object.fromEntries(Object.entries(ctx).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
+}
+
 /** One request for the whole page: the lines give each other context (who speaks, what "it" is). */
-async function deepseek(lines: string[], lang: Lang): Promise<string[]> {
+async function deepseek(lines: string[], lang: Lang, context: Record<string, unknown>): Promise<string[]> {
 	const res = await fetch('https://api.deepseek.com/chat/completions', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${DEEPSEEK_API_KEY}` },
@@ -50,8 +75,8 @@ async function deepseek(lines: string[], lang: Lang): Promise<string[]> {
 			response_format: { type: 'json_object' },
 			temperature: 1.3, // DeepSeek's advice for translation
 			messages: [
-				{ role: 'system', content: `You translate the text of one manga or illustration page (speech bubbles, notes) into ${LANGS_EN[lang]}. OCR text can have small errors. Keep the tone. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count.` },
-				{ role: 'user', content: JSON.stringify({ lines }) }
+				{ role: 'system', content: `You translate the text of one manga or illustration page (speech bubbles, notes) into ${LANGS_EN[lang]}. OCR text can have small errors. Keep the tone. "context" (if given) is for you only: use it for names, the gender of the speakers and the story so far; do not translate it. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count.` },
+				{ role: 'user', content: JSON.stringify(Object.keys(context).length ? { context, lines } : { lines }) }
 			]
 		})
 	});

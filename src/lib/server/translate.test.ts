@@ -6,7 +6,7 @@ import { db, schema } from './db';
 import { mediaPath } from './ingest';
 import { translateMedia, translateNotes } from './translate';
 
-const { source, media, post, note } = schema;
+const { source, media, post, note, tag, postTag } = schema;
 const realFetch = globalThis.fetch;
 afterEach(() => (globalThis.fetch = realFetch));
 
@@ -46,6 +46,14 @@ test('OCR text is translated into notes; translating again replaces only our not
 	db.update(note).set({ body: 'site<br>note' }).where(eq(note.ocr, false)).run();
 	expect(await translateNotes(m.id, 'ru')).toBe(1);
 	expect(JSON.parse(JSON.parse(sent).messages[1].content)).toEqual({ lines: ['site\nnote'] });
+	// Context: characters, series and who is on the page go with the lines; other tags do not.
+	const tags = db.insert(tag).values([['hatsune_miku', 'character'], ['vocaloid', 'copyright'], ['1girl', 'general'], ['rain', 'general']]
+		.map(([name, type]) => ({ name: `${name}`, type: type as 'general' }))).returning().all();
+	db.insert(postTag).values(tags.map((t) => ({ postId: p.id, tagId: t.id }))).run();
+	await translateNotes(m.id, 'ru');
+	expect(JSON.parse(JSON.parse(sent).messages[1].content)).toEqual({
+		context: { characters: ['hatsune miku'], series: ['vocaloid'], people: ['1girl'] }, lines: ['site\nnote']
+	});
 	const notes = db.select({ body: note.body, ocr: note.ocr, translation: note.translation }).from(note).where(eq(note.postId, p.id)).all();
 	expect(notes).toEqual([
 		{ body: 'site<br>note', ocr: false, translation: 'заметка сайта' },
