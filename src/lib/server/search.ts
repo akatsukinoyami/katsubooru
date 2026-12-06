@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { withAliases } from './aliases';
 import { db } from './db';
-import { HAS, type Has, type ParsedQuery } from '../query';
+import { HAS, ORDERS, type Has, type Order, type ParsedQuery } from '../query';
 import type { Rating } from './db/schema';
 import type { MediaKind } from '../frames';
 
@@ -58,7 +58,25 @@ export const countMedia = (q: ParsedQuery, unsafe: boolean, cap = -1) =>
 	db.all<{ n: number }>(sql`SELECT count(*) AS n FROM (SELECT 1 FROM media m WHERE ${matchSql(q, unsafe, 'm')} AND NOT (coalesce(m.variant_of, m.id) != m.id
 		AND EXISTS (SELECT 1 FROM media v WHERE v.id = m.variant_of AND ${matchSql(q, unsafe, 'v')})) LIMIT ${cap})`)[0].n;
 
-export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number): MediaRow[] {
+// A 32-bit integer hash of (id + seed), the usual xor-shift-multiply mix. SQLite has no xor: a ^ b = (a | b) - (a & b).
+function shuffleSql(seed: number) {
+	const xs = (x: string) => `((${x}) | ((${x}) >> 16)) - ((${x}) & ((${x}) >> 16))`;
+	const mul = (x: string) => `((${x}) * 73244475 % 4294967296)`;
+	return sql.raw(xs(mul(xs(mul(xs(`(m.id + ${Math.trunc(seed) || 0})`))))));
+}
+
+// Sort key, smallest first; ties go newest first. random: the same seed gives the same order, so pages do not repeat media.
+const orderSql = (o: Order | undefined, seed: number) => ({
+	id: sql`m.id`,
+	id_desc: sql`-m.id`,
+	random: shuffleSql(seed),
+	filesize: sql`-m.size`,
+	mpixels: sql`-m.width * m.height`,
+	landscape: sql`-1.0 * m.width / m.height`,
+	portrait: sql`1.0 * m.width / m.height`
+})[o ?? 'id_desc'];
+
+export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number, seed = 0): MediaRow[] {
 	const matches = (m: string) => matchSql(q, unsafe, m);
 	// Kind for the thumbnail border, only for the rows of this page. Variants: only ones this viewer may see.
 	// shortcut: the blacklist is not applied to variants, so a frame can point at a hidden variant.
@@ -71,11 +89,11 @@ export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number): Medi
 			WHEN r.ext = 'gif' THEN 'gif'
 			ELSE 'picture' END AS kind
 		FROM (
-			SELECT m.id, m.sha256, m.ext, m.rating, m.width, m.height, m.variant_of FROM media m
+			SELECT m.id, m.sha256, m.ext, m.rating, m.width, m.height, m.variant_of, ${orderSql(q.order, seed)} AS ord FROM media m
 			WHERE ${matches('m')} AND NOT (coalesce(m.variant_of, m.id) != m.id
 				AND EXISTS (SELECT 1 FROM media v WHERE v.id = m.variant_of AND ${matches('v')}))
-			ORDER BY m.id DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
-		) r ORDER BY r.id DESC`);
+			ORDER BY ord, m.id DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
+		) r ORDER BY r.ord, r.id DESC`);
 }
 
 /**
@@ -106,6 +124,9 @@ export function suggestTags(prefix: string, unsafe: boolean) {
 }
 
 /** `source:` autocomplete: site names as search uses them, with media counts. */
+/** `order:` metatags that start with prefix. */
+export const suggestOrders = (prefix: string) => ORDERS.filter((o) => o.startsWith(prefix)).map((o) => ({ name: `order:${o}`, type: 'meta' }));
+
 /** `has:` metatags that start with prefix, with how many media each finds. */
 export const suggestHas = (prefix: string, unsafe: boolean) =>
 	HAS.filter((h) => h.startsWith(prefix)).map((h) => ({

@@ -11,7 +11,7 @@
 	const saveThumb = () => (document.cookie = `${THUMB_COOKIE}=${thumb}; path=/; max-age=31536000; samesite=lax`);
 	// Sidebar links: the tag alone, or the open search with the tag added or excluded.
 	const withTag = (tag: string) => `/?q=${encodeURIComponent(`${data.q} ${tag}`.trim())}`;
-	const pageUrl = (p: number) => `?${new URLSearchParams({ q: data.q, page: String(p) })}`;
+	const pageUrl = (p: number) => `?${new URLSearchParams({ q: data.q, page: String(p), ...(data.seed ? { seed: String(data.seed) } : {}) })}`;
 	// 9 page numbers: 1–9 on the first pages, then 4 before and 4 after the open one.
 	const nums = $derived.by(() => {
 		const from = Math.max(1, Math.min(data.page - 4, data.pages - 8));

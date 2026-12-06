@@ -10,7 +10,7 @@
 	// Unique per input: a page can have several.
 	const uid = $props.id();
 	// typed: the word was on the wrong keyboard layout; shown crossed out before the tag.
-	type Suggestion = { name: string; type: string; count: number; typed?: string };
+	type Suggestion = { name: string; type: string; count?: number; typed?: string };
 	let suggestions = $state<Suggestion[]>([]);
 	let active = $state(-1);
 	let input: HTMLInputElement;
@@ -26,7 +26,7 @@
 	function onInput() {
 		clearTimeout(timer);
 		const w = currentWord();
-		if (!w || (w.word.includes(':') && !/^(source|has):/.test(w.word))) return close();
+		if (!w || (w.word.includes(':') && !/^(source|has|order):/.test(w.word))) return close();
 		timer = setTimeout(async () => {
 			suggestions = await (await fetch(`/api/tags?q=${encodeURIComponent(w.word)}`)).json();
 			active = -1;
@@ -83,7 +83,7 @@
 			{#each suggestions as s, i (s.name)}
 				<li id="{uid}-{i}" role="option" aria-selected={i === active} class="{s.type} {i === active ? 'bg-zinc-800' : 'hover:bg-zinc-800'}">
 					<button type="button" tabindex="-1" class="flex w-full cursor-pointer justify-between px-2.5 py-1.5" onmousedown={(e) => e.preventDefault()} onclick={() => pick(s)}>
-						<span>{#if s.typed}<s class="text-zinc-500">{s.typed}</s>{" → "}{/if}{s.name}</span><span class="text-zinc-500">{s.count}</span>
+						<span>{#if s.typed}<s class="text-zinc-500">{s.typed}</s>{" → "}{/if}{s.name}</span><span class="text-zinc-500">{s.count ?? ''}</span>
 					</button>
 				</li>
 			{/each}

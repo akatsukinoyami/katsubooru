@@ -11,7 +11,9 @@ export const load = ({ url, locals, cookies }) => {
 	// Blacklisted tags are hidden in SQL, so every page is still full.
 	query.exclude.push(...locals.blacklist);
 	const unsafe = can(locals, 'media.unsafe');
-	const media = searchMedia(query, unsafe, page).slice(0, PAGE_SIZE);
+	// order:random: the seed stays in the page links, so the next page goes on with the same order.
+	const seed = query.order === 'random' ? Number(url.searchParams.get('seed')) || Math.floor(Math.random() * 1e6) + 1 : undefined;
+	const media = searchMedia(query, unsafe, page, seed).slice(0, PAGE_SIZE);
 	// A tag or site filter makes a full count read every media. Then count only as far as the page numbers shown;
 	// the last page stays unknown (its button is off). Without such filters (rating only) the count is cheap.
 	const heavy = query.groups.length + query.exclude.length + query.sources.length + query.notSources.length + query.has.length + query.notHas.length > 0;
@@ -20,7 +22,7 @@ export const load = ({ url, locals, cookies }) => {
 	const lastKnown = n !== cap;
 	const pages = Math.max(1, Math.ceil((lastKnown ? n : cap - 1) / PAGE_SIZE));
 	return {
-		title: q || undefined, q, page, pages, lastKnown, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media,
+		title: q || undefined, q, page, pages, seed, lastKnown, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media,
 		tags: pageTags(media.map((m) => m.id), unsafe), thumb: parseThumbSize(cookies.get(THUMB_COOKIE))
 	};
 };

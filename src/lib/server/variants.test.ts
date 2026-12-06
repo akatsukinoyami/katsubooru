@@ -71,3 +71,14 @@ test('a variant group becomes a hand-made set, and back', () => {
 	expect(groupOf()).toEqual([null, null, null]);
 	expect(() => makeSet('one page', [ids[0]])).toThrow();
 });
+
+test('order: sorts; random with one seed gives the same order, a new seed another', () => {
+	const ids = (q: string, seed = 0) => searchMedia(parseQuery(q), true, 1, seed).map((r) => r.id);
+	const all = ids('');
+	expect(ids('order:id')).toEqual([...all].reverse());
+	const sizes = searchMedia(parseQuery('order:mpixels'), true, 1).map((r) => r.width * r.height);
+	expect(sizes).toEqual([...sizes].sort((x, y) => y - x));
+	expect(ids('order:random', 7)).toEqual(ids('order:random', 7));
+	expect([...ids('order:random', 7)].sort()).toEqual([...all].sort());
+	expect(ids('order:random', 7)).not.toEqual(ids('order:random', 8));
+});

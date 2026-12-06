@@ -14,6 +14,7 @@ test('parseQuery: and, not, or, rating', () => {
 	});
 	expect(parseQuery('  ')).toEqual({ groups: [], exclude: [], sources: [], notSources: [], has: [], notHas: [] });
 	expect(parseQuery('has:nothing').groups).toEqual([['has:nothing']]); // unknown: a plain tag
+	expect([parseQuery('order:Random a').order, parseQuery('order:best').order]).toEqual(['random', undefined]);
 	expect(parseQuery('rating:nonsense -').groups).toEqual([['-']]);
 });
 
