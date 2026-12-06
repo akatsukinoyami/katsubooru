@@ -1,7 +1,8 @@
 import { parseQuery } from '#lib/query.ts';
 import { FRAME_COOKIE, parseFrameMode } from '#lib/frames.ts';
 import { can } from '#lib/server/perms.ts';
-import { PAGE_SIZE, countMedia, searchMedia } from '#lib/server/search.ts';
+import { THUMB_COOKIE, parseThumbSize } from '#lib/thumbSize.ts';
+import { PAGE_SIZE, countMedia, pageTags, searchMedia } from '#lib/server/search.ts';
 
 export const load = ({ url, locals, cookies }) => {
 	const q = url.searchParams.get('q') ?? '';
@@ -18,5 +19,8 @@ export const load = ({ url, locals, cookies }) => {
 	const n = countMedia(query, unsafe, cap);
 	const lastKnown = n !== cap;
 	const pages = Math.max(1, Math.ceil((lastKnown ? n : cap - 1) / PAGE_SIZE));
-	return { title: q || undefined, q, page, pages, lastKnown, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media };
+	return {
+		title: q || undefined, q, page, pages, lastKnown, frame: parseFrameMode(cookies.get(FRAME_COOKIE)), media,
+		tags: pageTags(media.map((m) => m.id), unsafe), thumb: parseThumbSize(cookies.get(THUMB_COOKIE))
+	};
 };

@@ -78,6 +78,23 @@ export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number): Medi
 		) r ORDER BY r.id DESC`);
 }
 
+/**
+ * Search page sidebar, as on Danbooru: the 25 tags most media of this page have, by kind (artist first),
+ * with their counts on the whole site.
+ */
+export function pageTags(ids: number[], unsafe: boolean) {
+	if (!ids.length) return [];
+	const list = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+	return db.all<{ name: string; type: string; count: number }>(sql`
+		SELECT t.name, t.type, ${unsafe ? sql`t.media_count` : sql`t.safe_count`} AS count FROM (
+			SELECT tag_id, count(*) AS here FROM (
+				SELECT p.media_id, pt.tag_id FROM post p JOIN post_tag pt ON pt.post_id = p.id WHERE p.media_id IN (${list})
+				UNION SELECT media_id, tag_id FROM auto_tag WHERE media_id IN (${list})
+			) GROUP BY tag_id ORDER BY here DESC, tag_id LIMIT 25
+		) x JOIN tag t ON t.id = x.tag_id
+		ORDER BY CASE t.type WHEN 'artist' THEN 0 WHEN 'copyright' THEN 1 WHEN 'character' THEN 2 WHEN 'general' THEN 3 ELSE 4 END, x.here DESC, t.name`);
+}
+
 /** Autocomplete: prefix match, most used first. Anonymous users get safe counts only. */
 export function suggestTags(prefix: string, unsafe: boolean) {
 	const count = unsafe ? sql`media_count` : sql`safe_count`;
