@@ -15,6 +15,19 @@
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	let showNotes = $state(true);
 	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+	// Notes over the picture: the biggest font (8–16 px) at which the text fits its box (share = box height / image height).
+	// Still too long at 8 px: the box grows down (min-height), smaller text cannot be read. Again when the picture resizes.
+	function fit(el: HTMLElement, share: number) {
+		const run = () => {
+			const h = el.parentElement!.clientHeight * share + 1;
+			let px = 16;
+			el.style.fontSize = `${px}px`;
+			while (px > 8 && (el.scrollHeight > h || el.scrollWidth > el.clientWidth)) el.style.fontSize = `${--px}px`;
+		};
+		const ro = new ResizeObserver(run);
+		ro.observe(el.parentElement!);
+		return { destroy: () => ro.disconnect() };
+	}
 
 	// Lists under the image. The first one is what arrow keys and the image sides step through.
 	const lists = $derived([
@@ -91,7 +104,16 @@
 					<a href="/media/{next}" class="absolute inset-y-0 left-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>
 					<a href="/media/{next}" class="absolute inset-y-0 right-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>
 				{/if}
-				{#if showNotes}
+				{#if showNotes && data.notesMode === 'inline'}
+					{#each data.notes as n, i (i)}
+						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
+						<div use:fit={n.height / m.height}
+							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm bg-white/95 p-0.5 text-center leading-tight text-black"
+							style:left={pct(n.x, m.width)} style:top={pct(n.y, m.height)}
+							style:width={pct(n.width, m.width)} style:min-height={pct(n.height, m.height)}
+						>{n.body}</div>
+					{/each}
+				{:else if showNotes}
 					{#each data.notes as n, i (i)}
 						<!-- Box in % of the image, so it follows the shown size. Text shows on hover or focus. -->
 						<button

@@ -38,6 +38,11 @@
 			</ul>
 		{/if}
 	</fieldset>
+	<fieldset class="flex flex-wrap gap-4">
+		<legend class="mb-1 text-sm text-zinc-400">{t('Translation notes on a picture:')}</legend>
+		<label class="flex cursor-pointer items-center gap-1.5"><input type="radio" name="notes" value="hover" checked={data.notes === 'hover'} />{t('Text on hover')}</label>
+		<label class="flex cursor-pointer items-center gap-1.5"><input type="radio" name="notes" value="inline" checked={data.notes === 'inline'} />{t('Text over the picture')}</label>
+	</fieldset>
 	<label class="grid gap-1 text-sm text-zinc-400">{t('Language')}
 		<select class="input" name="lang" value={data.lang}>{#each Object.entries(LANGS) as [code, name] (code)}<option value={code}>{name}</option>{/each}</select>
 	</label>

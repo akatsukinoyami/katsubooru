@@ -5,14 +5,14 @@ import { viewableMedia } from '#lib/server/media.ts';
 import { can, need } from '#lib/server/perms.ts';
 import { ADAPTERS } from '#lib/server/sources/index.ts';
 import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts';
-import { noteText } from '#lib/text.ts';
+import { NOTES_COOKIE, noteText, parseNotesMode } from '#lib/text.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
 import { retagMedia } from '#lib/server/tagger.ts';
 import { msg } from '#lib/i18n.ts';
 
 const { post, source, note } = schema;
 
-export const load = ({ params, locals }) => {
+export const load = ({ params, locals, cookies }) => {
 	const media = viewableMedia(params.id, locals);
 	const rows = db
 		.select({ post, src: source })
@@ -68,7 +68,7 @@ export const load = ({ params, locals }) => {
 	return {
 		title: msg('Media {id}'),
 		titleVars: { id: media.id },
-		media, sources, tags, commentary, notes, sets,
+		media, sources, tags, commentary, notes, sets, notesMode: parseNotesMode(cookies.get(NOTES_COOKIE)),
 		variants: keep(variants, media.id, inSets),
 		canFetch: can(locals, 'sets.edit'),
 		canSuggest: !!TAGGER_URL && can(locals, 'media.retag')

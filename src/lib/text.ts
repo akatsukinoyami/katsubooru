@@ -2,6 +2,12 @@
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 
+// Translation notes on a picture: text on hover (old way) or written over the picture. A user setting (cookie).
+export const NOTES_COOKIE = 'notes';
+export type NotesMode = 'hover' | 'inline';
+export const NOTES_MODES: NotesMode[] = ['hover', 'inline'];
+export const parseNotesMode = (s: string | undefined): NotesMode => (NOTES_MODES.includes(s as NotesMode) ? (s as NotesMode) : 'hover');
+
 /** Danbooru note body (small HTML: <br>, <b>, <tn>...) to plain text. */
 export const noteText = (html: string) =>
 	html

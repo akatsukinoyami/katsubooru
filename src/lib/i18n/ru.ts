@@ -217,5 +217,8 @@ export default {
 	'Change password': 'Сменить пароль',
 	Now: 'Сейчас',
 	'The worker does not answer: it is off, restarting, or hung.': 'Воркер не отвечает: он выключен, перезапускается или завис.',
-	'The worker answers. Running for {d}.': 'Воркер отвечает. Работает уже {d}.'
+	'The worker answers. Running for {d}.': 'Воркер отвечает. Работает уже {d}.',
+	'Translation notes on a picture:': 'Переводы на картинке:',
+	'Text on hover': 'Текст при наведении',
+	'Text over the picture': 'Текст поверх картинки'
 } satisfies Record<string, string>;
