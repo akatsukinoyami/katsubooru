@@ -12,6 +12,9 @@ services:
   tagger:
     build: ./tagger
     volumes: ['./tagger/models:/models']
+    # GPU through Vulkan. Remove these two lines if the mini PC has no /dev/dri.
+    environment: { TAGGER_EP: webgpu }
+    devices: ['/dev/dri:/dev/dri']
     restart: unless-stopped
 volumes:
   media:

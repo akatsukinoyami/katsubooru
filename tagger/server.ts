@@ -24,8 +24,14 @@ const TAGS = (await Bun.file(`${DIR}/selected_tags.csv`).text()).trim().split('\
 	const [, name, category] = l.split(',');
 	return { name, category: Number(category) };
 });
-const session = await ort.InferenceSession.create(`${DIR}/model.onnx`);
-console.log(`${MODEL} ready, ${TAGS.length} tags, port ${PORT}`);
+// TAGGER_EP=webgpu: run on the GPU (on Linux through Vulkan; the container needs /dev/dri). Falls back to the CPU.
+let EP = process.env.TAGGER_EP || 'cpu';
+const session = await ort.InferenceSession.create(`${DIR}/model.onnx`, { executionProviders: [EP] }).catch((e) => {
+	console.error(`${EP} failed, using cpu:`, e);
+	EP = 'cpu';
+	return ort.InferenceSession.create(`${DIR}/model.onnx`);
+});
+console.log(`${MODEL} ready on ${EP}, ${TAGS.length} tags, port ${PORT}`);
 
 async function tag(file: Uint8Array) {
 	// Square on white, 448×448, BGR bytes: the model was trained so. ffmpeg also takes the first frame of a video.
