@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from './db/index.ts';
 import { rmSync } from 'node:fs';
 import { strictest } from '../rating.ts';
-import { ingest, lastPostId, mediaPath, mediaSince, recountTags, thumbPath } from './ingest.ts';
+import { ingest, lastPostId, mediaPath, mediaSince, recountTags, recountTagsInParts, thumbPath } from './ingest.ts';
 import { hamming, phashFile, worstBlock } from './phash.ts';
 import { hasAnyTag } from './search.ts';
 import { ADAPTERS } from './sources/index.ts';
@@ -224,7 +224,7 @@ export async function fetchMissingPages() {
 		// Cleared on error too, so a dead page does not retry forever. The user can press again.
 		db.update(imageSet).set({ fetchMissing: false }).where(eq(imageSet.id, s.id)).run();
 	}
-	if (sets.length) recountTags(mediaSince(since));
+	if (sets.length) await recountTagsInParts(mediaSince(since));
 }
 
 // ---- Reading ----

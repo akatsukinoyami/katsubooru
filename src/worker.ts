@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { format } from 'node:util';
 import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS, TAGGER_URL, WORKER_PORT } from './lib/server/config';
 import { db, schema } from './lib/server/db';
-import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest';
+import { ingest, lastPostId, mediaSince, recountTagsInParts } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
 import { fetchMissingPages, hashMedia, markVariants, syncPools } from './lib/server/sets';
 import { ADAPTERS } from './lib/server/sources';
@@ -161,7 +161,7 @@ await loop('subscriptions', async () => {
 		for (const c of checks) await check(c);
 	}));
 	doing('subscriptions', 'tag counts, alias pairs, sizes');
-	if (due.length) recountTags(mediaSince(since));
+	if (due.length) await recountTagsInParts(mediaSince(since));
 	if (due.length || !existsSync(ALIAS_PAIRS_PATH)) saveAliasPairs();
 	countSizes(due.length > 0);
 	db.run(sql`DELETE FROM log WHERE id <= (SELECT max(id) FROM log) - ${LOG_KEEP}`);

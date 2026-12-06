@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { FFMPEG_TIMEOUT_MS, TAGGER_URL } from './config';
 import { db, schema } from './db';
-import { mediaPath, recountTags } from './ingest';
+import { mediaPath, recountTags, recountTagsInParts } from './ingest';
 import type { Rating } from './db/schema';
 
 const { media, tag, autoTag } = schema;
@@ -135,9 +135,8 @@ export async function tagMedia(onStep?: (what: string) => void) {
 		console.error('tagger:', e instanceof Error ? e.message : e);
 	}
 	if (!done.length) return;
-	// Sync SQL: the worker does nothing else until it ends. Long for tags like 1girl.
 	onStep?.(`tag counts of ${done.length} media`);
-	recountTags(sql.join(done.map((id) => sql`${id}`), sql`, `), lost);
+	await recountTagsInParts(sql.join(done.map((id) => sql`${id}`), sql`, `), lost);
 	console.log(`tagger: tagged ${done.length} media`);
 }
 

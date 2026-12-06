@@ -165,11 +165,28 @@ const tagMedia = sql`SELECT p.media_id FROM post_tag pt JOIN post p ON p.id = pt
  * or of all media. A full recount takes seconds at 100k+ media.
  */
 export function recountTags(mediaIds?: SQL, tagIds: number[] = []) {
-	db.run(sql`
-		UPDATE tag SET (media_count, safe_count) =
-			(SELECT count(*), coalesce(sum(m.rating = 'g'), 0) FROM media m WHERE m.id IN (${tagMedia}))
-		${mediaIds ? sql`WHERE id IN (SELECT pt.tag_id FROM post_tag pt JOIN post p ON p.id = pt.post_id WHERE p.media_id IN (${mediaIds})
-			UNION SELECT tag_id FROM auto_tag WHERE media_id IN (${mediaIds})
-			UNION SELECT value FROM json_each(${JSON.stringify(tagIds)}))` : sql``}
-	`);
+	countTags(mediaIds ? sql`WHERE id IN (${touched(mediaIds, tagIds)})` : sql``);
 }
+
+/**
+ * Same as recountTags(mediaIds, tagIds), a few tags at a time. Between the parts the worker does its other work,
+ * and the web can write: one big UPDATE holds both for minutes in a big DB (tags like 1girl).
+ */
+export async function recountTagsInParts(mediaIds: SQL, tagIds: number[] = []) {
+	const ids = db.all<{ id: number }>(touched(mediaIds, tagIds)).map((r) => r.id);
+	for (let i = 0; i < ids.length; i += 20) {
+		countTags(sql`WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids.slice(i, i + 20))}))`);
+		await Bun.sleep(0);
+	}
+}
+
+const countTags = (where: SQL) => db.run(sql`
+	UPDATE tag SET (media_count, safe_count) =
+		(SELECT count(*), coalesce(sum(m.rating = 'g'), 0) FROM media m WHERE m.id IN (${tagMedia}))
+	${where}`);
+
+// Tags of these media, plus tagIds.
+const touched = (mediaIds: SQL, tagIds: number[]) => sql`SELECT pt.tag_id AS id FROM post_tag pt JOIN post p ON p.id = pt.post_id
+	WHERE p.media_id IN (${mediaIds})
+	UNION SELECT tag_id FROM auto_tag WHERE media_id IN (${mediaIds})
+	UNION SELECT value FROM json_each(${JSON.stringify(tagIds)})`;
