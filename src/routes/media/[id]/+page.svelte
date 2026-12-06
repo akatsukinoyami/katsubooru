@@ -92,12 +92,13 @@
 		</ul>
 	</aside>
 	<section class="min-w-0 flex-1">
+		<!-- Narrow screens (tags are below then): edge to edge (undo the page padding), centred when the height limits the width. -->
+		<div class="-mx-4 -mt-3 flex justify-center desk:m-0 desk:block">
 		{#if isVideo}
-			<!-- Edge to edge on narrow screens (tags are below then): undo the page padding. -->
 			<!-- svelte-ignore a11y_media_has_caption -->
-			<video src="/file/{m.id}" controls loop style:--max-h={maxH} class="-mx-4 -mt-3 max-h-[90vh] max-w-[calc(100%+2rem)] desk:m-0 desk:max-h-(--max-h) desk:max-w-full"></video>
+			<video src="/file/{m.id}" controls loop style:--max-h={maxH} class="min-w-0 max-h-[90vh] max-w-full desk:max-h-(--max-h)"></video>
 		{:else}
-			<div class="relative -mx-4 -mt-3 inline-block desk:m-0">
+			<div class="relative inline-block min-w-0">
 				<a href="/file/{m.id}"><img src="/file/{m.id}" alt={t('Media {id}', { id: m.id })} style:--max-h={maxH} class="block max-h-[90vh] max-w-full desk:max-h-(--max-h)" /></a>
 				<!-- Touch screens: a tap on either side of the image goes forward. Back is the buttons only. -->
 				{#if next}
@@ -131,6 +132,7 @@
 				{/if}
 			</div>
 		{/if}
+		</div>
 		<div bind:clientHeight={below} bind:this={strips}>
 		{#if !isVideo && data.notes.length}
 				<p class="mt-1 text-sm">
