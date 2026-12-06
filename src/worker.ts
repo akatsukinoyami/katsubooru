@@ -1,6 +1,6 @@
 // Background worker: checks every subscription on every enabled source, downloads new posts.
 // Run: bun src/worker.ts
-import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { format } from 'node:util';
 import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS } from './lib/server/config';
@@ -23,7 +23,7 @@ const LOOP_MS = 60_000;
 const LOG_KEEP = 5000;
 
 // Everything the worker prints also goes to the `log` table, for the admin log page.
-for (const [fn, level] of [['log', 'info'], ['error', 'error']] as const) {
+for (const [fn, level] of [['log', 'info'], ['warn', 'info'], ['error', 'error']] as const) {
 	const print = console[fn];
 	console[fn] = (...args: unknown[]) => {
 		print(...args);
@@ -39,8 +39,8 @@ function ensureStates() {
 	`);
 }
 
-function dueChecks() {
-	const before = new Date(Date.now() - CHECK_INTERVAL_HOURS * 3600_000);
+/** Every enabled (subscription, source) pair, due or not. */
+function enabledChecks() {
 	return db
 		.select({ sub: subscription, src: source, state: subState })
 		.from(subState)
@@ -50,8 +50,7 @@ function dueChecks() {
 			and(
 				eq(subscription.enabled, true),
 				eq(source.enabled, true),
-				eq(subState.enabled, true),
-				or(isNull(subState.lastCheckAt), lt(subState.lastCheckAt, before))
+				eq(subState.enabled, true)
 			)
 		)
 		// More stars = downloaded first.
@@ -59,13 +58,18 @@ function dueChecks() {
 		.all();
 }
 
-async function check({ sub, src, state }: ReturnType<typeof dueChecks>[number]) {
+const INTERVAL_MS = CHECK_INTERVAL_HOURS * 3600_000;
+const isDue = (c: Check) => !c.state.lastCheckAt || c.state.lastCheckAt.getTime() < Date.now() - INTERVAL_MS;
+type Check = ReturnType<typeof enabledChecks>[number];
+
+async function check({ sub, src, state }: Check) {
 	const where = and(eq(subState.subscriptionId, sub.id), eq(subState.sourceId, src.id));
 	let after = state.maxSeenId;
 	const stats = { new: 0, linked: 0, known: 0, skipped: 0 };
 	const adapter = ADAPTERS[src.kind];
 	const query = siteTags(src.id, siteRatings(sub.query, adapter.ratingWords ?? {}));
 	const allowed = ratingFilter(sub.query);
+	console.log(`[${src.name}] "${sub.query}": checking posts after id ${after}`);
 	try {
 		for (;;) {
 			const { posts, lastId } = await adapter.fetchAfter(src, query, after);
@@ -73,6 +77,7 @@ async function check({ sub, src, state }: ReturnType<typeof dueChecks>[number]) 
 			// Oldest first, so a crash never skips a post.
 			for (const p of posts.sort((a, b) => a.id - b.id)) stats[allowed(p.rating) ? await ingest(src, p) : 'skipped']++;
 			after = lastId;
+			if (posts.length) console.log(`[${src.name}] "${sub.query}": page done, ${JSON.stringify(stats)}`);
 			db.update(subState).set({ maxSeenId: after }).where(where).run();
 		}
 		db.update(subState).set({ lastCheckAt: new Date(), lastError: null }).where(where).run();
@@ -121,9 +126,21 @@ loop('repair & sets', async () => {
 	markVariants();
 	await fetchMissingPages();
 });
+// True after the "nothing to do" line, so an idle worker writes it once, not every minute.
+let idleSaid = false;
 await loop('subscriptions', async () => {
 	ensureStates();
-	const due = dueChecks();
+	const all = enabledChecks();
+	const due = all.filter(isDue);
+	if (due.length) {
+		idleSaid = false;
+		console.log(`subscriptions: ${due.length} checks due`);
+	} else if (!idleSaid) {
+		idleSaid = true;
+		// "in 5 h 20 min", not a clock time: the container clock is UTC, the reader's is not.
+		const min = Math.ceil((Math.min(...all.map((c) => c.state.lastCheckAt!.getTime())) + INTERVAL_MS - Date.now()) / 60_000);
+		console.log(all.length ? `subscriptions: all checked, next check in ${Math.floor(min / 60)} h ${min % 60} min` : 'subscriptions: nothing to check');
+	}
 	const since = lastPostId();
 	// Sites at the same time, one after another inside a site (each site keeps its own request pace).
 	await Promise.all([...Map.groupBy(due, (c) => c.src.id).values()].map(async (checks) => {
