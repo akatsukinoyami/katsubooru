@@ -8,6 +8,7 @@ import { makeSet, setItems, setsOfMedia, variantsOf } from '#lib/server/sets.ts'
 import { noteText } from '#lib/text.ts';
 import { TAGGER_URL } from '#lib/server/config.ts';
 import { retagMedia } from '#lib/server/tagger.ts';
+import { msg } from '#lib/i18n.ts';
 
 const { post, source, note } = schema;
 
@@ -65,7 +66,8 @@ export const load = ({ params, locals }) => {
 	// CG comics: pages share one background, so pHash finds them "close". A page of the same set is not a variant.
 	const variants = variantsOf(media, unsafe, blacklist);
 	return {
-		title: `Media ${media.id}`,
+		title: msg('Media {id}'),
+		titleVars: { id: media.id },
 		media, sources, tags, commentary, notes, sets,
 		variants: keep(variants, media.id, inSets),
 		canFetch: can(locals, 'sets.edit'),
@@ -94,9 +96,9 @@ export const actions = {
 	makeSet: async ({ params, locals, request }) => {
 		need(locals, 'sets.edit');
 		const title = String((await request.formData()).get('title') ?? '').trim();
-		if (!title) return fail(400, { error: 'Title is empty' });
+		if (!title) return fail(400, { error: msg('Title is empty') });
 		const ids = variantsOf(viewableMedia(params.id, locals), true, []);
-		if (ids.length < 2) return fail(400, { error: 'No variants to make a set of' });
+		if (ids.length < 2) return fail(400, { error: msg('No variants to make a set of') });
 		redirect(303, `/sets/${makeSet(title, ids)}`);
 	}
 };

@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { covers, normTag, parseQuery } from '#lib/query.ts';
 import { db, schema } from '#lib/server/db/index.ts';
 import { need } from '#lib/server/perms.ts';
+import { msg } from '#lib/i18n.ts';
 
 const { subscription, subState } = schema;
 
@@ -18,7 +19,7 @@ export const load = ({ url }) => {
 	const p = url.searchParams.get('sort');
 	const sort: Sort = p === 'date' || p === 'stars' ? p : 'name';
 	return {
-		title: 'Admin',
+		title: msg('Admin'),
 		sort,
 		subscriptions: db.select().from(subscription).orderBy(...SORTS[sort]).all(),
 	states: db.all<{ subscriptionId: number; sourceId: number; source: string; maxSeenId: number; lastCheckAt: number | null; lastError: string | null; enabled: number }>(sql`
@@ -43,21 +44,21 @@ function overlap(query: string, selfId = 0) {
 	const q = parseQuery(query);
 	const others = db.select().from(subscription).where(sql`${subscription.id} != ${selfId}`).all().map((s) => ({ ...s, p: parseQuery(s.query) }));
 	const same = others.find((o) => covers(o.p, q) && covers(q, o.p));
-	if (same) return { error: `"${query}" is the same as the subscription "${same.query}"` };
+	if (same) return { error: msg('"{query}" is the same as the subscription "{other}"'), vars: { query, other: same.query } };
 	const wider = others.find((o) => o.enabled && covers(o.p, q));
-	if (wider) return { error: `"${wider.query}" already finds every post of "${query}"` };
+	if (wider) return { error: msg('"{other}" already finds every post of "{query}"'), vars: { query, other: wider.query } };
 	const narrower = others.filter((o) => covers(q, o.p)).map((o) => `"${o.query}"`);
-	return { warning: narrower.length ? `"${query}" also finds every post of ${narrower.join(', ')}. You can delete ${narrower.length > 1 ? "them" : "it"}.` : undefined };
+	return narrower.length ? { warning: msg('"{query}" also finds every post of {others}. You can delete them.'), vars: { query, others: narrower.join(', ') } } : {};
 }
 
 export const actions = {
 	add: async ({ request }) => {
 		const query = queryOf(await request.formData());
-		if (!query) return fail(400, { error: 'Empty query' });
+		if (!query) return fail(400, { error: msg('Empty query') });
 		const o = overlap(query);
-		if (o.error) return fail(400, { error: o.error });
+		if (o.error) return fail(400, o);
 		db.insert(subscription).values({ query }).run();
-		return { warning: o.warning };
+		return o;
 	},
 	// New query = new results: every site starts again from id 0. Known posts are not downloaded again.
 	// Sites that refused the old query get a new try; sites turned off by hand stay off.
@@ -65,15 +66,15 @@ export const actions = {
 		const f = await request.formData();
 		const id = Number(f.get('id'));
 		const query = queryOf(f);
-		if (!query) return fail(400, { error: 'Empty query' });
+		if (!query) return fail(400, { error: msg('Empty query') });
 		const o = overlap(query, id);
-		if (o.error) return fail(400, { error: o.error });
+		if (o.error) return fail(400, o);
 		db.transaction((tx) => {
 			tx.update(subscription).set({ query, bytes: null }).where(eq(subscription.id, id)).run();
 			tx.update(subState).set({ maxSeenId: 0, lastCheckAt: null, enabled: sql`enabled OR last_error IS NOT NULL`, lastError: null })
 				.where(eq(subState.subscriptionId, id)).run();
 		}, { behavior: 'immediate' });
-		return { warning: o.warning };
+		return o;
 	},
 	// Same star again = clear it.
 	stars: async ({ request }) => {

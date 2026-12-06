@@ -1,5 +1,6 @@
 import type { Rating } from '../db/schema';
 import { needJson, politeFetch } from './http';
+import { msg } from '#lib/i18n.ts';
 import type { Adapter, SiteMeta, SitePool, SitePost, SourceRow } from './types';
 
 // Moebooru: yande.re, konachan.com (konachan.net = safe-only copy). See docs/sources/moebooru.md.
@@ -63,7 +64,7 @@ export const moebooru: Adapter = {
 	// Their `s` (safe) is our general. They have no sensitive.
 	ratingWords: { g: 's' },
 	// Reads need no account. Login uses a salted password hash, not an API key: we do not support it.
-	apiUserLabel: 'Not used (leave empty)',
+	apiUserLabel: msg('Not used (leave empty)'),
 	headers: () => ({}),
 	postUrl: (src, id) => new URL(`/post/show/${id}`, src.baseUrl).href,
 	idsQueries: (ids) => [`id:${ids.join(',')}`],

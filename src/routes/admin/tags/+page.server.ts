@@ -2,11 +2,12 @@ import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { addAlias, aliasSuggestions, rejectSuggestion } from '#lib/server/aliases.ts';
 import { db, schema } from '#lib/server/db/index.ts';
+import { msg } from '#lib/i18n.ts';
 
 const { tagAlias } = schema;
 
 export const load = () => ({
-	title: 'Tags',
+	title: msg('Tags'),
 	aliases: db.select().from(tagAlias).orderBy(tagAlias.target, tagAlias.name).all(),
 	suggestions: aliasSuggestions()
 });

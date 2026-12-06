@@ -1,9 +1,10 @@
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
 import { badAccount, checkLogin, hasUsers, makeFirstOwner, SESSION_COOKIE, SESSION_DAYS, setupKeyOk, startSession } from '#lib/server/auth.ts';
 import { ADMIN_PASSWORD } from '#lib/server/config.ts';
+import { msg } from '#lib/i18n.ts';
 
 // No account yet: this page makes the first one (owner) instead of logging in.
-export const load = () => ({ title: 'Log in', setup: !hasUsers(), needKey: ADMIN_PASSWORD !== '' });
+export const load = () => ({ title: msg('Log in'), setup: !hasUsers(), needKey: ADMIN_PASSWORD !== '' });
 
 function logIn(cookies: Cookies, url: URL, userId: number): never {
 	cookies.set(SESSION_COOKIE, startSession(userId), {
@@ -21,18 +22,18 @@ export const actions = {
 	login: async ({ request, cookies, url }) => {
 		const { name, password } = await read(request);
 		const id = await checkLogin(name, password);
-		if (!id) return fail(400, { error: 'Wrong name or password.', name });
+		if (!id) return fail(400, { error: msg('Wrong name or password.'), name });
 		logIn(cookies, url, id);
 	},
 	setup: async ({ request, cookies, url }) => {
 		const { name, password, key } = await read(request);
 		// First: after setup, the key check must not answer guesses of ADMIN_PASSWORD.
-		if (hasUsers()) return fail(400, { error: 'An account exists already. Log in.', name });
-		if (!setupKeyOk(key)) return fail(400, { error: ADMIN_PASSWORD ? 'Wrong ADMIN_PASSWORD.' : 'Set ADMIN_PASSWORD in .env and restart first.', name });
+		if (hasUsers()) return fail(400, { error: msg('An account exists already. Log in.'), name });
+		if (!setupKeyOk(key)) return fail(400, { error: ADMIN_PASSWORD ? msg('Wrong ADMIN_PASSWORD.') : msg('Set ADMIN_PASSWORD in .env and restart first.'), name });
 		const bad = badAccount(name, password);
 		if (bad) return fail(400, { error: bad, name });
 		const id = await makeFirstOwner(name, password);
-		if (!id) return fail(400, { error: 'An account exists already. Log in.', name });
+		if (!id) return fail(400, { error: msg('An account exists already. Log in.'), name });
 		logIn(cookies, url, id);
 	}
 };

@@ -2,6 +2,7 @@ import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
 import { needJson, politeFetch } from './http';
 import { unknownTags } from './tagTypes';
+import { msg } from '#lib/i18n.ts';
 import type { Adapter, SiteMeta, SitePool, SitePost, SourceRow } from './types';
 
 // e621.net (and e926.net, its safe-only copy). See docs/sources/e621.md.
@@ -102,7 +103,7 @@ export const e621: Adapter = {
 	minIntervalMs: 1000,
 	// Their `s` (safe) is our general. They have no sensitive.
 	ratingWords: { g: 's' },
-	apiUserLabel: 'Username',
+	apiUserLabel: msg('Username'),
 	headers(src): Record<string, string> {
 		if (!src.apiUser) return {};
 		const ua = { 'User-Agent': `${USER_AGENT} (by ${src.apiUser} on e621)` };

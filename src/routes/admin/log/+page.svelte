@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/t.ts';
 	import Icon from '#lib/components/Icon.svelte';
 
 	let { data } = $props();
@@ -6,15 +7,15 @@
 </script>
 
 <div class="mb-3 flex flex-wrap items-center gap-2">
-	<a href="/admin" class="btn btn-ghost" title="Back to admin" aria-label="Back to admin"><Icon name="back" /></a>
-	<h1 class="mb-0">Worker log</h1>
+	<a href="/admin" class="btn btn-ghost" title={t('Back to admin')} aria-label={t('Back to admin')}><Icon name="back" /></a>
+	<h1 class="mb-0">{t('Worker log')}</h1>
 	<span class="flex-1"></span>
-	<a href="/admin/log" class={tab(!data.errors)} aria-current={!data.errors ? 'page' : undefined}>All</a>
-	<a href="/admin/log?errors" class={tab(data.errors)} aria-current={data.errors ? 'page' : undefined}>Errors</a>
+	<a href="/admin/log" class={tab(!data.errors)} aria-current={!data.errors ? 'page' : undefined}>{t('All')}</a>
+	<a href="/admin/log?errors" class={tab(data.errors)} aria-current={data.errors ? 'page' : undefined}>{t('Errors')}</a>
 </div>
-<p class="mb-2 text-sm text-zinc-500">Newest first, last 500 lines.</p>
+<p class="mb-2 text-sm text-zinc-500">{t('Newest first, last 500 lines.')}</p>
 {#if !data.lines.length}
-	<p class="text-sm text-zinc-400">Nothing yet.</p>
+	<p class="text-sm text-zinc-400">{t('Nothing yet.')}</p>
 {:else}
 	<ul class="grid gap-1 font-mono text-xs">
 		{#each data.lines as l (l.id)}

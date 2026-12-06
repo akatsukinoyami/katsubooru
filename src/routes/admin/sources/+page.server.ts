@@ -2,11 +2,12 @@ import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '#lib/server/db/index.ts';
 import { ADAPTERS } from '#lib/server/sources/index.ts';
+import { msg } from '#lib/i18n.ts';
 
 const { source } = schema;
 
 export const load = () => ({
-	title: 'Sources',
+	title: msg('Sources'),
 	// API keys never go to the browser, only whether one is set.
 	sources: db.select().from(source).all().map(({ apiKey, ...s }) => ({ ...s, hasKey: !!apiKey })),
 	kinds: Object.keys(ADAPTERS),
@@ -16,8 +17,8 @@ export const load = () => ({
 function readForm(f: FormData) {
 	const kind = String(f.get('kind'));
 	const baseUrl = String(f.get('baseUrl') ?? '').trim();
-	if (!(kind in ADAPTERS)) return { error: 'Unknown kind' } as const;
-	if (!URL.canParse(baseUrl) || !/^https?:/.test(baseUrl)) return { error: 'Bad URL' } as const;
+	if (!(kind in ADAPTERS)) return { error: msg('Unknown kind') } as const;
+	if (!URL.canParse(baseUrl) || !/^https?:/.test(baseUrl)) return { error: msg('Bad URL') } as const;
 	return {
 		values: {
 			kind: kind as keyof typeof ADAPTERS,

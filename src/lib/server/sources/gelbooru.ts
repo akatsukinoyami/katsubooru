@@ -2,6 +2,7 @@ import { parseRating } from '../../rating';
 import type { Rating } from '../db/schema';
 import { politeFetch, readJson } from './http';
 import { unknownTags } from './tagTypes';
+import { msg } from '#lib/i18n.ts';
 import type { Adapter, SiteMeta, SitePost, SourceRow } from './types';
 
 // One adapter for the Gelbooru "dapi" API: gelbooru.com and api.rule34.xxx. See docs/sources/gelbooru.md.
@@ -104,7 +105,7 @@ async function fetchNotes(src: SourceRow, postId: number) {
 // No published rate limit on either site. 1 req/s, same as the Danbooru long-session advice.
 export const gelbooru: Adapter = {
 	minIntervalMs: 1000,
-	apiUserLabel: 'API user id (number, from account options)',
+	apiUserLabel: msg('API user id (number, from account options)'),
 	// Only used for file downloads. Without a Referer from the site, gelbooru redirects images to a hotlink HTML page.
 	headers: (src) => ({ Referer: gelbooru.postUrl(src, 0).replace(/index\.php.*/, '') }),
 	// rule34's API host is api.rule34.xxx; its post pages live on rule34.xxx.

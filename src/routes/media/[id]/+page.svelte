@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { t } from '#lib/t.ts';
 	import { RATING_LABEL } from '#lib/rating.ts';
+	import { msg } from '#lib/i18n.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import { linkParts } from '#lib/text.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
@@ -17,15 +19,15 @@
 	// Lists under the image. The first one is what arrow keys and the image sides step through.
 	const lists = $derived([
 		...data.sets.map((s) => ({ key: `set${s.id}`, title: '', set: s, ids: s.ids })),
-		{ key: 'variants', title: 'Variants', set: null, ids: data.variants }
+		{ key: 'variants', title: msg('Variants'), set: null, ids: data.variants }
 	].filter((l) => l.set || l.ids.length));
 	const near = (ids: number[], d: number) => ids[ids.indexOf(m.id) + d];
 	const prev = $derived(lists[0] && near(lists[0].ids, -1));
 	const next = $derived(lists[0] && near(lists[0].ids, 1));
 
 	function onkeydown(e: KeyboardEvent) {
-		const t = e.target as HTMLElement;
-		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+		const el = e.target as HTMLElement;
+		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
 		const to = e.key === 'ArrowLeft' ? prev : e.key === 'ArrowRight' ? next : undefined;
 		if (to) { e.preventDefault(); goto(`/media/${to}`); }
 	}
@@ -51,23 +53,23 @@
 <div class="flex flex-col-reverse gap-6 md:flex-row">
 	<aside class="shrink-0 md:w-64">
 		<div class="flex items-center justify-between">
-			<h2>Tags</h2>
+			<h2>{t('Tags')}</h2>
 			{#if data.canSuggest}
 				<form method="POST" action="?/retag" use:enhance={() => { suggesting = true; return async ({ update }) => { await update({ reset: false }); suggesting = false; }; }}>
-					<button class="btn btn-ghost btn-sm" disabled={suggesting} title="Tag again with the model" aria-label="Tag again with the model"><Icon name="autoTag" /></button>
+					<button class="btn btn-ghost btn-sm" disabled={suggesting} title={t('Tag again with the model')} aria-label={t('Tag again with the model')}><Icon name="autoTag" /></button>
 				</form>
 			{/if}
 		</div>
 		<ul class="mb-4 text-sm">
-			{#each data.tags as t (t.name)}
-				<li class={t.type} title={t.sources}><a href="/?q={encodeURIComponent(t.name)}" class:italic={!t.site}>{t.name}</a> <span class="text-xs text-zinc-500">{t.count}</span></li>
+			{#each data.tags as tag (tag.name)}
+				<li class={tag.type} title={tag.sources}><a href="/?q={encodeURIComponent(tag.name)}" class:italic={!tag.site}>{tag.name}</a> <span class="text-xs text-zinc-500">{tag.count}</span></li>
 			{/each}
 		</ul>
-		{#if data.tags.some((t) => !t.site)}<p class="-mt-3 mb-4 text-xs text-zinc-500">Italic = only the model sees it. Hover a tag for its sources.</p>{/if}
-		{#if form?.retagging}<p role="status" class="mb-4 text-sm text-zinc-400">The model is tagging this. Reload the page in a minute.</p>{/if}
-		<h2>Info</h2>
-		<p class="mb-4 text-sm">{m.width}×{m.height}, {m.ext}, {(m.size / 1024 / 1024).toFixed(1)} MB<br />Rating: {RATING_LABEL[m.rating]}</p>
-		<h2>Sources</h2>
+		{#if data.tags.some((x) => !x.site)}<p class="-mt-3 mb-4 text-xs text-zinc-500">{t('Italic = only the model sees it. Hover a tag for its sources.')}</p>{/if}
+		{#if form?.retagging}<p role="status" class="mb-4 text-sm text-zinc-400">{t('The model is tagging this. Reload the page in a minute.')}</p>{/if}
+		<h2>{t('Info')}</h2>
+		<p class="mb-4 text-sm">{m.width}×{m.height}, {m.ext}, {(m.size / 1024 / 1024).toFixed(1)} MB<br />{t('Rating: {r}', { r: t(RATING_LABEL[m.rating]) })}</p>
+		<h2>{t('Sources')}</h2>
 		<ul class="text-sm">
 			{#each data.sources as s (s.url)}
 				<li class="flex min-w-0 items-center gap-1">
@@ -83,11 +85,11 @@
 			<video src="/file/{m.id}" controls loop style:--max-h={maxH} class="-mx-4 -mt-3 max-h-[90vh] max-w-[calc(100%+2rem)] md:m-0 md:max-h-(--max-h) md:max-w-full"></video>
 		{:else}
 			<div class="relative -mx-4 -mt-3 inline-block md:m-0">
-				<a href="/file/{m.id}"><img src="/file/{m.id}" alt="Media {m.id}" style:--max-h={maxH} class="block max-h-[90vh] max-w-full md:max-h-(--max-h)" /></a>
+				<a href="/file/{m.id}"><img src="/file/{m.id}" alt={t('Media {id}', { id: m.id })} style:--max-h={maxH} class="block max-h-[90vh] max-w-full md:max-h-(--max-h)" /></a>
 				<!-- Touch screens: a tap on either side of the image goes forward. Back is the buttons only. -->
 				{#if next}
-					<a href="/media/{next}" class="absolute inset-y-0 left-0 hidden w-1/4 pointer-coarse:block" aria-label="Next"></a>
-					<a href="/media/{next}" class="absolute inset-y-0 right-0 hidden w-1/4 pointer-coarse:block" aria-label="Next"></a>
+					<a href="/media/{next}" class="absolute inset-y-0 left-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>
+					<a href="/media/{next}" class="absolute inset-y-0 right-0 hidden w-1/4 pointer-coarse:block" aria-label={t('Next')}></a>
 				{/if}
 				{#if showNotes}
 					{#each data.notes as n, i (i)}
@@ -109,7 +111,7 @@
 		{#if !isVideo && data.notes.length}
 				<p class="mt-1 text-sm">
 					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes}>
-						{showNotes ? 'Hide' : 'Show'} translation notes ({data.notes.length})
+						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
 					</button>
 				</p>
 		{/if}
@@ -118,32 +120,32 @@
 			{@const n = near(l.ids, 1)}
 			<section class="mt-3">
 				<div class="mb-1 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
-					<a href={p ? `/media/${p}` : undefined} class="btn btn-ghost btn-sm" class:opacity-30={!p} aria-disabled={!p} title="Previous" aria-label="Previous"><Icon name="prev" /></a>
-					<a href={n ? `/media/${n}` : undefined} class="btn btn-ghost btn-sm" class:opacity-30={!n} aria-disabled={!n} title="Next" aria-label="Next"><Icon name="next" /></a>
+					<a href={p ? `/media/${p}` : undefined} class="btn btn-ghost btn-sm" class:opacity-30={!p} aria-disabled={!p} title={t('Previous')} aria-label={t('Previous')}><Icon name="prev" /></a>
+					<a href={n ? `/media/${n}` : undefined} class="btn btn-ghost btn-sm" class:opacity-30={!n} aria-disabled={!n} title={t('Next')} aria-label={t('Next')}><Icon name="next" /></a>
 					{#if l.set}
-						<a href="/sets/{l.set.id}">{l.set.title}</a> · page {l.set.page} of {l.set.total}
+						<a href="/sets/{l.set.id}">{l.set.title}</a> · {t('page {n} of {total}', { n: l.set.page, total: l.set.total })}
 						<MissingPages setId={l.set.id} missing={l.set.missing} total={l.set.total} queued={l.set.queued} canFetch={data.canFetch} />
 					{:else}
-						<h2 class="m-0">{l.title}</h2>
+						<h2 class="m-0">{t(l.title)}</h2>
 						{#if l.key === 'variants' && data.canFetch}
 							{#if naming}
 								<form method="POST" action="?/makeSet" class="flex items-center gap-1">
 									<!-- svelte-ignore a11y_autofocus -->
-									<input class="input input-sm" name="title" required autofocus placeholder="Set title" aria-label="Set title" />
-									<button class="btn btn-sm" title="Make a set of these pictures" aria-label="Make a set of these pictures"><Icon name="sets" /></button>
-									<button type="button" class="btn btn-ghost btn-sm" onclick={() => (naming = false)} title="Cancel" aria-label="Cancel"><Icon name="close" /></button>
+									<input class="input input-sm" name="title" required autofocus placeholder={t('Set title')} aria-label={t('Set title')} />
+									<button class="btn btn-sm" title={t('Make a set of these pictures')} aria-label={t('Make a set of these pictures')}><Icon name="sets" /></button>
+									<button type="button" class="btn btn-ghost btn-sm" onclick={() => (naming = false)} title={t('Cancel')} aria-label={t('Cancel')}><Icon name="close" /></button>
 								</form>
 							{:else}
-								<button type="button" class="btn btn-ghost btn-sm" onclick={() => (naming = true)} title="These are pages of one comic: make a set" aria-label="Make a set"><Icon name="sets" /></button>
+								<button type="button" class="btn btn-ghost btn-sm" onclick={() => (naming = true)} title={t('These are pages of one comic: make a set')} aria-label={t('Make a set')}><Icon name="sets" /></button>
 							{/if}
 						{/if}
-						{#if form?.error}<span role="alert" class="text-red-400">{form.error}</span>{/if}
+						{#if form?.error}<span role="alert" class="text-red-400">{t(form.error)}</span>{/if}
 					{/if}
 				</div>
 				<!-- One row that scrolls sideways: its height never changes, so the image size stays the same. -->
 				<div class="flex gap-2 overflow-x-auto pb-1">
 					{#each l.ids as id (id)}
-						<a href="/media/{id}" aria-current={id === m.id ? 'page' : undefined} class="flex size-20 shrink-0 items-center justify-center rounded-md bg-zinc-900 {id === m.id ? 'ring-2 ring-sky-400' : ''}"><img src="/thumb/{id}" alt="Media {id}" loading="lazy" class="max-h-full max-w-full" /></a>
+						<a href="/media/{id}" aria-current={id === m.id ? 'page' : undefined} class="flex size-20 shrink-0 items-center justify-center rounded-md bg-zinc-900 {id === m.id ? 'ring-2 ring-sky-400' : ''}"><img src="/thumb/{id}" alt={t('Media {id}', { id })} loading="lazy" class="max-h-full max-w-full" /></a>
 					{/each}
 				</div>
 			</section>
@@ -151,11 +153,11 @@
 		</div>
 		{#each data.commentary as c, i (i)}
 			<section class="card mt-4 max-w-3xl">
-				<h2>Artist's commentary</h2>
+				<h2>{t("Artist's commentary")}</h2>
 				{#if c.title}<h3 class="font-semibold">{c.title}</h3>{/if}
 				{#if c.body}<p class="whitespace-pre-line text-sm">{#each linkParts(c.body) as part, j (j)}{#if part.href}<a href={part.href} target="_blank" rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
 				{#if c.titleEn || c.bodyEn}
-					<h3 class="mt-3 text-sm text-zinc-400">Translation</h3>
+					<h3 class="mt-3 text-sm text-zinc-400">{t('Translation')}</h3>
 					{#if c.titleEn}<p class="font-semibold">{c.titleEn}</p>{/if}
 					{#if c.bodyEn}<p class="whitespace-pre-line text-sm">{#each linkParts(c.bodyEn) as part, j (j)}{#if part.href}<a href={part.href} target="_blank" rel="noreferrer">{part.text}</a>{:else}{part.text}{/if}{/each}</p>{/if}
 				{/if}

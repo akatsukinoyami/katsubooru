@@ -3,12 +3,13 @@ import { eq } from 'drizzle-orm';
 import { badAccount, hashPassword, setPassword } from '#lib/server/auth.ts';
 import { db, schema } from '#lib/server/db/index.ts';
 import { canManage, ROLES, type AccountRole } from '#lib/server/perms.ts';
+import { msg } from '#lib/i18n.ts';
 
 // The page needs 'users.manage' (hooks.server.ts). Accounts of admins and owners also need 'admins.manage' (canManage).
 const { user } = schema;
 
 export const load = ({ locals }) => ({
-	title: 'Users',
+	title: msg('Users'),
 	users: db.select({ id: user.id, name: user.name, role: user.role, createdAt: user.createdAt }).from(user).orderBy(user.name).all()
 		.map((u) => ({ ...u, editable: u.id !== locals.user!.id && canManage(locals, u.role) })),
 	me: locals.user!.id,
@@ -27,7 +28,7 @@ function target(f: FormData, locals: App.Locals) {
 	if (u && u.id !== locals.user!.id && canManage(locals, u.role)) return u;
 }
 
-const forbidden = () => fail(403, { error: 'You may not change this account.' });
+const forbidden = () => fail(403, { error: msg('You may not change this account.') });
 
 export const actions = {
 	add: async ({ request, locals }) => {
@@ -37,12 +38,12 @@ export const actions = {
 		const role = roleOf(f);
 		const bad = badAccount(name, password) ?? (role ? undefined : 'Unknown role');
 		if (bad) return fail(400, { error: bad, name });
-		if (!canManage(locals, role!)) return fail(403, { error: `You may not make ${role} accounts.`, name });
-		if (db.select({ id: user.id }).from(user).where(eq(user.name, name)).get()) return fail(400, { error: `"${name}" exists already`, name });
+		if (!canManage(locals, role!)) return fail(403, { error: msg('You may not make {role} accounts.'), vars: { role: role! }, name });
+		if (db.select({ id: user.id }).from(user).where(eq(user.name, name)).get()) return fail(400, { error: msg('"{name}" exists already'), vars: { name }, name });
 		// Two adds at once both pass the check above: the unique name decides.
 		const added = db.insert(user).values({ name, role, passHash: await hashPassword(password) }).onConflictDoNothing().returning({ id: user.id }).get();
-		if (!added) return fail(400, { error: `"${name}" exists already`, name });
-		return { done: `Added ${name}.` };
+		if (!added) return fail(400, { error: msg('"{name}" exists already'), vars: { name }, name });
+		return { done: msg('Added {name}.'), vars: { name } };
 	},
 	role: async ({ request, locals }) => {
 		const f = await request.formData();
@@ -50,7 +51,7 @@ export const actions = {
 		const role: AccountRole | undefined = roleOf(f);
 		if (!u || !role || !canManage(locals, role)) return forbidden();
 		db.update(user).set({ role }).where(eq(user.id, u.id)).run();
-		return { done: 'Role saved.' };
+		return { done: msg('Role saved.') };
 	},
 	// The user is logged out everywhere. Your own password: on /settings.
 	password: async ({ request, locals }) => {
@@ -61,12 +62,12 @@ export const actions = {
 		const bad = badAccount('x', password);
 		if (bad) return fail(400, { error: bad });
 		await setPassword(u.id, password);
-		return { done: 'Password set.' };
+		return { done: msg('Password set.') };
 	},
 	remove: async ({ request, locals }) => {
 		const u = target(await request.formData(), locals);
 		if (!u) return forbidden();
 		db.delete(user).where(eq(user.id, u.id)).run();
-		return { done: 'User deleted.' };
+		return { done: msg('User deleted.') };
 	}
 };

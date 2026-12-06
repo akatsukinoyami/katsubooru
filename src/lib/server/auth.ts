@@ -3,6 +3,7 @@ import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import { ADMIN_PASSWORD } from './config';
 import { db, schema } from './db';
 import type { AccountRole } from './perms';
+import { msg } from '#lib/i18n.ts';
 
 const { user, session } = schema;
 
@@ -16,8 +17,8 @@ export type SessionUser = { id: number; name: string; role: AccountRole; blackli
 
 /** Error text for a bad name or password, else undefined. */
 export function badAccount(name: string, password: string) {
-	if (!/^[\w.-]{1,32}$/.test(name)) return 'Name: 1–32 letters, digits, _ . -';
-	if (password.length < MIN_PASSWORD) return `Password: at least ${MIN_PASSWORD} characters`;
+	if (!/^[\w.-]{1,32}$/.test(name)) return msg('Name: 1–32 letters, digits, _ . -');
+	if (password.length < MIN_PASSWORD) return msg('Password: at least 8 characters');
 }
 
 export const hashPassword = (p: string) => Bun.password.hash(p);

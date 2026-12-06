@@ -3,7 +3,7 @@
 	let {
 		value = $bindable(''),
 		name = 'q',
-		label = 'Search tags',
+		label = '',
 		placeholder = 'tag1 -tag2 {a ~ b} rating:g'
 	}: { value?: string; name?: string; label?: string; placeholder?: string } = $props();
 

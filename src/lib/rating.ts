@@ -1,4 +1,5 @@
 import type { Rating } from '#lib/server/db/schema.ts';
+import { msg } from './i18n';
 
 const ORDER: Rating[] = ['g', 's', 'q', 'e'];
 const WORDS: Record<string, Rating> = {
@@ -14,7 +15,7 @@ export const parseRating = (v: string): Rating | undefined => WORDS[v.toLowerCas
 export const strictest = (...r: Rating[]): Rating => ORDER[Math.max(...r.map((x) => ORDER.indexOf(x)))];
 
 export const RATING_LABEL: Record<Rating, string> = {
-	g: 'general', s: 'sensitive', q: 'questionable', e: 'explicit'
+	g: msg('General'), s: msg('Sensitive'), q: msg('Questionable'), e: msg('Explicit')
 };
 
 // `rating:g`, `rating:g,s`, `-rating:e`. Sites ignore words they do not know and send everything.

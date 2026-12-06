@@ -4,6 +4,7 @@ import { db, schema } from '#lib/server/db/index.ts';
 import { can, need } from '#lib/server/perms.ts';
 import { setItems, unmakeSet } from '#lib/server/sets.ts';
 import { ADAPTERS } from '#lib/server/sources/index.ts';
+import { msg } from '#lib/i18n.ts';
 
 const { imageSet, setSource, source } = schema;
 
@@ -17,7 +18,7 @@ export const load = ({ params, locals }) => {
 		.where(eq(setSource.setId, set.id)).all()
 		// Negative id = made by hand from variants (makeSet): no site page.
 		.map(({ ss, src }) => ss.sourceSetId < 0
-			? { site: 'by hand', title: ss.title, url: undefined, handMade: true }
+			? { site: msg('by hand'), title: ss.title, url: undefined, handMade: true }
 			: { site: src.name, title: ss.title, url: ADAPTERS[src.kind].poolUrl?.(src, ss.sourceSetId), handMade: false });
 	return { title: set.title, set, pools, items, canFetch: can(locals, 'sets.edit') };
 };

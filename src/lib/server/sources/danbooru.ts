@@ -1,6 +1,7 @@
 import type { Rating } from '../db/schema';
 import { USER_AGENT } from '../config';
 import { needJson, politeFetch } from './http';
+import { msg } from '#lib/i18n.ts';
 import type { Adapter, SitePool, SitePost, SourceRow } from './types';
 
 type DanbooruPost = {
@@ -86,7 +87,7 @@ async function ensureUserId(src: SourceRow) {
 // docs/sources/danbooru.md: global read limit 10 req/s for bursts, ~1 req/s for long sessions.
 export const danbooru: Adapter = {
 	minIntervalMs: 1000,
-	apiUserLabel: 'API login (username, not id)',
+	apiUserLabel: msg('API login (username, not id)'),
 	headers(src): Record<string, string> {
 		const id = userIds.get(userKey(src));
 		if (!src.apiUser || !src.apiKey || id === undefined) return {};

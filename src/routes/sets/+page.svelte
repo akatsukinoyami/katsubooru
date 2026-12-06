@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/t.ts';
 	let { data } = $props();
 </script>
 
@@ -10,10 +11,10 @@
 					<img src="/thumb/{s.cover}" alt="" loading="lazy" class="max-h-full max-w-full" />
 				</div>
 				<p class="mt-1 line-clamp-2 text-sm text-zinc-200">{s.title}</p>
-				<p class="text-xs text-zinc-500">{s.pages} pages{#if s.missing}, <span class="text-yellow-500">{s.missing} missing</span>{/if}</p>
+				<p class="text-xs text-zinc-500">{t('Pages: {n}', { n: s.pages })}{#if s.missing}, <span class="text-yellow-500">{t('missing: {n}', { n: s.missing })}</span>{/if}</p>
 			</a>
 		{/each}
 	</div>
 {:else}
-	<p class="text-zinc-400">No sets yet. Pools from the sites show up here after the worker reads them.</p>
+	<p class="text-zinc-400">{t('No sets yet. Pools from the sites show up here after the worker reads them.')}</p>
 {/if}

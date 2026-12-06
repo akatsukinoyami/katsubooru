@@ -3,6 +3,7 @@ import { eq, inArray, or, sql } from 'drizzle-orm';
 import { ALIAS_PAIRS_PATH } from './config';
 import { normTag } from '../query';
 import { db, schema } from './db';
+import { msg } from '#lib/i18n.ts';
 
 const { tagAlias } = schema;
 
@@ -12,7 +13,7 @@ const targetOf = (name: string) => db.select({ t: tagAlias.target }).from(tagAli
 export function addAlias(rawName: string, rawTarget: string) {
 	const name = normTag(rawName);
 	const target = targetOf(normTag(rawTarget)) ?? normTag(rawTarget); // keep one level: point at the real target
-	if (!name || !target || name === target) throw new Error('Pick two different tags');
+	if (!name || !target || name === target) throw new Error(msg('Pick two different tags'));
 	db.transaction((tx) => {
 		tx.update(tagAlias).set({ target }).where(eq(tagAlias.target, name)).run(); // name's own aliases follow it
 		tx.insert(tagAlias).values({ name, target }).onConflictDoUpdate({ target: tagAlias.name, set: { target } }).run();
