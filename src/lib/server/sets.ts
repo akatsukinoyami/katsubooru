@@ -37,23 +37,30 @@ export function mergeOrder(lists: string[][]): string[] {
 
 /** Worker step: pHash for up to 100 media, then merge each with its near-duplicate. '' = could not hash (do not retry). */
 export async function hashMedia() {
-	const rows = db.select().from(media).where(isNull(media.phash)).limit(100).all();
+	const rows = db.select().from(media).where(isNull(media.phash)).limit(1000).all();
+	// ffmpeg runs 8 at a time: the mini PC has the cores. The merge below stays one by one (it moves posts, deletes files).
+	for (let i = 0; i < rows.length; i += 8) {
+		await Promise.all(rows.slice(i, i + 8).map(async (m) => {
+			m.phash = await phashFile(mediaPath(m.sha256, m.ext)).catch((e) => (console.error(`phash: media ${m.id}:`, e), ''));
+			db.update(media).set({ phash: m.phash }).where(eq(media.id, m.id)).run();
+		}));
+	}
+	const all = rows.length ? stillHashes() : [];
 	for (const m of rows) {
-		let phash = '';
+		if (!m.phash || !all.some((o) => o.id === m.id)) continue; // no hash, or already merged into another one of this batch
 		try {
-			phash = await phashFile(mediaPath(m.sha256, m.ext));
-		} catch (e) {
-			console.error(`phash: media ${m.id}:`, e);
-		}
-		db.update(media).set({ phash }).where(eq(media.id, m.id)).run();
-		try {
-			if (phash) await mergeNearDuplicate({ ...m, phash });
+			const dropped = await mergeNearDuplicate(m, all);
+			if (dropped) all.splice(all.findIndex((o) => o.id === dropped), 1);
 		} catch (e) {
 			console.error(`merge: media ${m.id}:`, e);
 		}
 	}
 	if (rows.length) console.log(`phash: ${rows.length} media`);
 }
+
+// Only the columns the merge filter needs. Read once per batch: it is every media.
+const stillHashes = () => db.select({ id: media.id, phash: media.phash, width: media.width, height: media.height, ext: media.ext }).from(media)
+	.where(sql`${media.phash} != ''`).all().filter((o) => STILL.has(o.ext));
 
 type MediaRow = typeof media.$inferSelect;
 // Videos and gifs: one frame says too little. shortcut: never merged; compare a few frames if video dupes pile up.
@@ -68,13 +75,12 @@ const better = (a: MediaRow, b: MediaRow) =>
  * Same picture as another media (close pHash, same aspect, every block close)? Then keep the best file,
  * move all posts to it and delete the other file. Its posts keep their own md5, so sets and dedupe still find it.
  */
-export async function mergeNearDuplicate(m: MediaRow) {
+/** Returns the id of the deleted media, if any. */
+async function mergeNearDuplicate(m: MediaRow, all: ReturnType<typeof stillHashes>) {
 	if (!STILL.has(m.ext) || !m.phash) return;
 	const aspect = m.width / m.height;
-	// Only the columns the filter needs: this runs for every new media, over all media.
-	const near = db.select({ id: media.id, phash: media.phash, width: media.width, height: media.height, ext: media.ext }).from(media)
-		.where(sql`${media.phash} != '' AND ${media.id} != ${m.id}`).all()
-		.filter((o) => STILL.has(o.ext) && hamming(m.phash!, o.phash!) <= NEAR && Math.abs(o.width / o.height / aspect - 1) <= ASPECT)
+	const near = all
+		.filter((o) => o.id !== m.id && hamming(m.phash!, o.phash!) <= NEAR && Math.abs(o.width / o.height / aspect - 1) <= ASPECT)
 		.sort((a, b) => hamming(m.phash!, a.phash!) - hamming(m.phash!, b.phash!));
 	for (const { id } of near) {
 		const o = db.select().from(media).where(eq(media.id, id)).get();
@@ -90,7 +96,7 @@ export async function mergeNearDuplicate(m: MediaRow) {
 		rmSync(thumbPath(drop.sha256), { force: true });
 		recountTags(sql`${keep.id}`);
 		console.log(`merge: media ${drop.id} into ${keep.id} (same picture, kept the better file)`);
-		return keep.id;
+		return drop.id;
 	}
 }
 
