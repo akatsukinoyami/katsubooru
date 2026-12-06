@@ -4,7 +4,6 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { format } from 'node:util';
 import { ALIAS_PAIRS_PATH, CHECK_INTERVAL_HOURS, TAGGER_URL, WORKER_PORT } from './lib/server/config';
-import type { WorkerStatus } from './lib/server/workerStatus';
 import { db, schema } from './lib/server/db';
 import { ingest, lastPostId, mediaSince, recountTags } from './lib/server/ingest';
 import { backfillMeta, repairQueued } from './lib/server/maintenance';
@@ -32,17 +31,14 @@ for (const [fn, level] of [['log', 'info'], ['warn', 'info'], ['error', 'error']
 	};
 }
 
-// What each loop does now, for the admin log page (workerStatus.ts).
-const now = new Map<string, { doing: string; since: number }>();
-const doing = (name: string, what: string) => now.set(name, { doing: what, since: Date.now() });
+// What each loop does now, for the admin log page (workerStatus.ts). Answered from another thread (statusThread.ts),
+// so it still answers while long work holds this thread; the beat shows for how long.
 const started = Date.now();
-Bun.serve({
-	port: WORKER_PORT,
-	fetch: () => Response.json({
-		upMs: Date.now() - started,
-		loops: [...now].map(([name, l]) => ({ name, doing: l.doing, ms: Date.now() - l.since }))
-	} satisfies WorkerStatus)
-});
+const beat = new SharedArrayBuffer(4);
+const status = new Worker(new URL('./statusThread.ts', import.meta.url));
+status.postMessage({ init: true, beat, started, port: WORKER_PORT });
+setInterval(() => Atomics.store(new Int32Array(beat), 0, Math.floor((Date.now() - started) / 1000)), 1000);
+const doing = (name: string, what: string | null) => status.postMessage({ name, doing: what, since: Date.now() });
 
 /** Make sure every (enabled subscription, enabled source) pair has a state row. */
 function ensureStates() {
@@ -106,7 +102,7 @@ async function check({ sub, src, state }: Check) {
 		console.error(`[${src.name}] "${sub.query}":`, e);
 	}
 	console.log(`[${src.name}] "${sub.query}": ${JSON.stringify(stats)}, max id ${after}`);
-	now.delete(key);
+	doing(key, null);
 }
 
 /** Size of each subscription. After new downloads, else only the ones not counted yet (new or edited). */
@@ -164,6 +160,7 @@ await loop('subscriptions', async () => {
 	await Promise.all([...Map.groupBy(due, (c) => c.src.id).values()].map(async (checks) => {
 		for (const c of checks) await check(c);
 	}));
+	doing('subscriptions', 'tag counts, alias pairs, sizes');
 	if (due.length) recountTags(mediaSince(since));
 	if (due.length || !existsSync(ALIAS_PAIRS_PATH)) saveAliasPairs();
 	countSizes(due.length > 0);

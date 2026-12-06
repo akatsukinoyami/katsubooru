@@ -16,9 +16,11 @@
 </div>
 <h2>{t('Now')}</h2>
 {#if !data.worker}
-	<p role="alert" class="mb-4 text-sm text-red-400">{t('The worker does not answer: it is off, restarting, or hung.')}</p>
+	<p role="alert" class="mb-4 text-sm text-red-400">{t('The worker does not answer: it is off or restarting.')}</p>
 {:else}
 	<p class="mb-1 text-sm text-zinc-400">{t('The worker answers. Running for {d}.', { d: dur(data.worker.upMs) })}</p>
+	<!-- The status comes from another thread; a busy main thread does not take new work. Long = slow code or a hang. -->
+	{#if data.worker.busyMs > 10_000}<p role="alert" class="mb-1 text-sm text-amber-400">{t('The worker is busy with one piece of work for {d} and does nothing else now. Minutes are a hang or very slow code.', { d: dur(data.worker.busyMs) })}</p>{/if}
 	<ul class="mb-4 grid gap-1 font-mono text-xs text-zinc-300">
 		{#each data.worker.loops as l (l.name)}
 			<li><span class="text-zinc-500">{l.name}:</span> {l.doing} <span class="text-zinc-500">({dur(l.ms)})</span></li>
