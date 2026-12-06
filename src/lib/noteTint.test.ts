@@ -32,3 +32,10 @@ test('noteTint: a note inside the bubble, shown bigger, sticks out and gets the 
 	expect(noteTint(pic(true), 20, inner).oval).toBe(false);
 	expect(noteTint(pic(true), 20, inner, { x: 0, y: 0, width: 20, height: 20 }).oval).toBe(true);
 });
+
+test('noteTint: a page of plain text (corners on text strokes) keeps the rectangle', () => {
+	// White, every third column a dark stroke, like dense lines of text.
+	const px = new Uint8ClampedArray(30 * 30 * 4);
+	for (let i = 0; i < 30 * 30; i++) px.set(i % 30 % 3 === 1 ? [20, 20, 20, 255] : [255, 255, 255, 255], i * 4);
+	expect(noteTint(px, 30, { x: 0, y: 0, width: 30, height: 30 }, { x: 0, y: 0, width: 30, height: 30 }).oval).toBe(false);
+});

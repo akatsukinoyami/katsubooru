@@ -5,6 +5,7 @@ export type Tint = { color: string; dark: boolean; oval: boolean };
  * color: the most common colour in the box (the original text is thin strokes, the bubble fill is most of it).
  * oval: two or more corners of `shown` (the box on screen, often bigger than the note) are another colour:
  * it sticks out of a round bubble, and an ellipse covers it better.
+ * A corner is a small patch, not one pixel: a corner on a text stroke (a page of plain text) is still the fill.
  */
 type Box = { x: number; y: number; width: number; height: number };
 export function noteTint(px: Uint8ClampedArray, w: number, box: Box, shown: Box = box): Tint {
@@ -27,6 +28,9 @@ export function noteTint(px: Uint8ClampedArray, w: number, box: Box, shown: Box 
 	const fill = [r / n, g / n, b / n].map(Math.round);
 	const far = ([cr, cg, cb]: number[]) => Math.hypot(cr - fill[0], cg - fill[1], cb - fill[2]) > 60;
 	const [x0, y0, x1, y1] = [shown.x + 1, shown.y + 1, shown.x + shown.width - 2, shown.y + shown.height - 2];
-	const oval = [at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)].filter(far).length >= 2;
+	const d = Math.max(1, Math.min(shown.width, shown.height) / 40);
+	const offs = [-2, -1, 0, 1, 2].map((o) => o * d);
+	const away = (cx: number, cy: number) => offs.flatMap((ox) => offs.map((oy) => at(cx + ox, cy + oy))).filter(far).length > 12;
+	const oval = [away(x0, y0), away(x1, y0), away(x0, y1), away(x1, y1)].filter(Boolean).length >= 2;
 	return { color: `rgb(${fill.join(' ')})`, dark: 0.299 * fill[0] + 0.587 * fill[1] + 0.114 * fill[2] < 128, oval };
 }

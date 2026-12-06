@@ -24,9 +24,11 @@ export async function translateMedia(m: { id: number; sha256: string; ext: strin
 	if (!posts.length) throw new Error('media has no post');
 	db.transaction((tx) => {
 		tx.delete(note).where(and(inArray(note.postId, posts), eq(note.ocr, true))).run();
-		if (done.length) tx.insert(note).values(data.boxes!.map(({ text, ...box }, i) => ({ ...box, postId: posts[0], ocr: true, body: text, translation: done[i] }))).run();
+		// "" = DeepSeek found no real text in the box: no note.
+		const keep = data.boxes!.flatMap(({ text, ...box }, i) => (done[i].trim() ? [{ ...box, postId: posts[0], ocr: true, body: text, translation: done[i] }] : []));
+		if (keep.length) tx.insert(note).values(keep).run();
 	}, { behavior: 'immediate' });
-	return done.length;
+	return done.filter((t) => t.trim()).length;
 }
 
 /** Site notes (e.g. Danbooru's English) into the viewer's language. Text only, no OCR. Returns the number translated. */
@@ -75,7 +77,7 @@ async function deepseek(lines: string[], lang: Lang, context: Record<string, unk
 			response_format: { type: 'json_object' },
 			temperature: 1.3, // DeepSeek's advice for translation
 			messages: [
-				{ role: 'system', content: `You translate the text of one manga or illustration page (speech bubbles, notes) into ${LANGS_EN[lang]}. OCR text can have small errors. Keep the tone. "context" (if given) is for you only: use it for names, the gender of the speakers and the story so far; do not translate it. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count. A line is only its translation: never add notes, comments or explanations (e.g. about how you translated a name).` },
+				{ role: 'system', content: `You translate the text of one manga or illustration page (speech bubbles, notes) into ${LANGS_EN[lang]}. OCR text can have small errors. Keep the tone. "context" (if given) is for you only: use it for names, the gender of the speakers and the story so far; do not translate it. Answer as JSON: {"lines": [...]}, one translated string per input line, same order, same count. A line that is OCR noise (not real words, or one phrase repeated over and over) becomes \"\". A line is only its translation: never add notes, comments or explanations (e.g. about how you translated a name).` },
 				{ role: 'user', content: JSON.stringify(Object.keys(context).length ? { context, lines } : { lines }) }
 			]
 		})

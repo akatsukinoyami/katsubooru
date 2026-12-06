@@ -74,6 +74,8 @@ async function read(m: { dec: ort.InferenceSession; vocab: string[] }, hidden: o
 		if (best === END) break;
 		ids.push(best);
 	}
+	// No end after MAX_TOKENS: the model loops on text it cannot read (a long paragraph, Chinese). Nonsense, drop it.
+	if (ids.length >= MAX_TOKENS) return '';
 	// Character vocabulary: tokens join without spaces. [UNK] and the like are dropped.
 	return ids.slice(1).map((i) => m.vocab[i] ?? '').filter((t) => !/^\[.*\]$/.test(t)).map((t) => t.replace(/^##/, '')).join('').trim();
 }

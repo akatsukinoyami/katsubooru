@@ -25,13 +25,17 @@ test('OCR text is translated into notes; translating again replaces only our not
 		{ x: 115, y: 346, width: 156, height: 306, text: 'ううん' }
 	] })) });
 	let sent = '';
+	let answer = ['Дождь сегодня.', 'Не-а'];
 	globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
 		if (!String(url).startsWith('https://api.deepseek.com/')) return realFetch(url, init);
 		sent = String(init?.body);
-		return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: ['Дождь сегодня.', 'Не-а'] }) } }] });
+		return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: answer }) } }] });
 	}) as typeof fetch;
 	try {
-		expect(await translateMedia(m, 'ru')).toBe(2);
+		// "" = DeepSeek says the box is OCR noise: no note for it.
+		answer = ['Дождь сегодня.', ''];
+		expect(await translateMedia(m, 'ru')).toBe(1);
+		answer = ['Дождь сегодня.', 'Не-а'];
 		expect(await translateMedia(m, 'ru')).toBe(2);
 	} finally {
 		ocr.stop(true);
