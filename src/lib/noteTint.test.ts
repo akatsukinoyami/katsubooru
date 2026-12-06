@@ -26,3 +26,9 @@ test('noteTint: dark fill wants light text', () => {
 	const px = new Uint8ClampedArray(4 * 4 * 4).fill(30);
 	expect(noteTint(px, 4, { x: 0, y: 0, width: 4, height: 4 }).dark).toBe(true);
 });
+
+test('noteTint: a note inside the bubble, shown bigger, sticks out and gets the ellipse', () => {
+	const inner = { x: 6, y: 6, width: 8, height: 8 };
+	expect(noteTint(pic(true), 20, inner).oval).toBe(false);
+	expect(noteTint(pic(true), 20, inner, { x: 0, y: 0, width: 20, height: 20 }).oval).toBe(true);
+});

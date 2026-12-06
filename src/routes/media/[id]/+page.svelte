@@ -4,7 +4,7 @@
 	import { msg } from '#lib/i18n.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import { linkParts } from '#lib/text.ts';
-	import { noteTint, type Tint } from '#lib/noteTint.ts';
+	import { noteTint } from '#lib/noteTint.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
@@ -16,24 +16,38 @@
 	const isVideo = $derived(['mp4', 'webm'].includes(m.ext));
 	let showNotes = $state(true);
 	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
-	// Notes over the picture: the biggest font (12–16 px) at which the text fits its box (share = box height / image height).
+	// Notes over the picture: the biggest font (12–16 px) at which the text fits the note's height.
 	// Still too long at 12 px: the box grows down (min-height) and the text wraps, smaller text is hard to read. Again when the picture resizes.
-	function fit(el: HTMLElement, share: number) {
+	// Then the bubble colour under it; an ellipse when the box as shown sticks out of a round bubble.
+	type Pic = { px: Uint8ClampedArray; w: number };
+	type Note = (typeof data.notes)[number];
+	function fit(el: HTMLElement, arg: { n: Note; pic: Pic | null }) {
 		const run = () => {
-			const h = el.parentElement!.clientHeight * share + 1;
+			const { n, pic } = arg;
+			const wrap = el.parentElement!;
+			const h = (wrap.clientHeight * n.height) / m.height + 1;
 			let px = 16;
 			el.style.fontSize = `${px}px`;
 			while (px > 12 && (el.scrollHeight > h || el.scrollWidth > el.clientWidth)) el.style.fontSize = `${--px}px`;
+			if (!pic || !wrap.clientWidth) return;
+			const s = pic.w / m.width, k = pic.w / wrap.clientWidth; // picture pixels → copy pixels, screen pixels → copy pixels
+			const c = noteTint(pic.px, pic.w, { x: n.x * s, y: n.y * s, width: n.width * s, height: n.height * s },
+				{ x: el.offsetLeft * k, y: el.offsetTop * k, width: el.offsetWidth * k, height: el.offsetHeight * k });
+			el.style.background = c.color;
+			// Round: an ellipse a bit bigger than the text (same-colour shadow), so the corners of the text stay on colour.
+			el.style.borderRadius = c.oval ? '50%' : '';
+			el.style.boxShadow = c.oval ? `0 0 0 0.6em ${c.color}` : '';
+			el.style.color = c.dark ? 'white' : 'black';
 		};
 		const ro = new ResizeObserver(run);
 		ro.observe(el.parentElement!);
-		return { destroy: () => ro.disconnect() };
+		return { update: (a: typeof arg) => { arg = a; run(); }, destroy: () => ro.disconnect() };
 	}
 
-	// Inline notes take the bubble colour under them (read from a small copy of the picture), round bubbles get an ellipse.
+	// A small copy of the picture to read bubble colours from.
 	let img = $state<HTMLImageElement>();
 	let loads = $state(0);
-	let tints = $state<Record<number, Tint>>({});
+	let pic = $state.raw<Pic | null>(null);
 	$effect(() => {
 		void loads;
 		if (!img?.complete || !img.naturalWidth || data.notesMode !== 'inline' || !data.notes.length) return;
@@ -42,8 +56,7 @@
 		[c.width, c.height] = [Math.round(img.naturalWidth * s), Math.round(img.naturalHeight * s)];
 		const ctx = c.getContext('2d', { willReadFrequently: true })!;
 		ctx.drawImage(img, 0, 0, c.width, c.height);
-		const px = ctx.getImageData(0, 0, c.width, c.height).data;
-		tints = Object.fromEntries(data.notes.map((n) => [n.id, noteTint(px, c.width, { x: n.x * s, y: n.y * s, width: n.width * s, height: n.height * s })]));
+		pic = { px: ctx.getImageData(0, 0, c.width, c.height).data, w: c.width };
 	});
 
 	// Admin: move a note (drag the box) or resize it (drag the corner). Kept here until Save, so many tries cost nothing.
@@ -175,10 +188,8 @@
 					{#each data.notes as n, i (i)}
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
 						<!-- A narrow box gets at least 4em (a word or two per line), around the same centre, but stays inside the picture. -->
-						{@const c = tints[n.id]}
-						<div use:fit={n.height / m.height}
-							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 bg-white/95 p-0.5 text-center leading-tight {c?.dark ? 'text-white' : 'text-black'}"
-							style:background={c && (c.oval ? `radial-gradient(ellipse closest-side, ${c.color} 85%, transparent)` : c.color)}
+						<div use:fit={{ n, pic }}
+							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 bg-white/95 p-0.5 text-center leading-tight text-black"
 							style:--w="max({pct(n.width, m.width)}, 4em)"
 							style:left="clamp(0px, calc({pct(n.x + n.width / 2, m.width)} - var(--w) / 2), calc(100% - var(--w)))"
 							style:width="var(--w)" style:top={pct(n.y, m.height)} style:min-height={pct(n.height, m.height)}
