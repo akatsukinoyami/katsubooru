@@ -75,7 +75,7 @@
 			const c = noteTint(pic.px, pic.w, { x: n.x * s, y: n.y * s, width: n.width * s, height: n.height * s },
 				{ x: el.offsetLeft * k, y: el.offsetTop * k, width: el.offsetWidth * k, height: el.offsetHeight * k });
 			// The backdrop (::before) is the bubble colour, see-through over the blurred picture: gradients in the bubble stay.
-			el.style.setProperty('--bg', c.color.replace(')', ' / 0.8)'));
+			el.style.setProperty('--bg', c.color.replace(')', ' / 0.9)'));
 			// Round: an ellipse 8% bigger than the box on each side, so the corners of the text stay on colour.
 			// Relative to the box, not the font: on a phone the bubble is small and a fixed margin sticks out of it.
 			el.style.borderRadius = c.oval ? '50%' : '';

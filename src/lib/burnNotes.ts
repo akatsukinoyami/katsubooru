@@ -79,7 +79,7 @@ export async function burnNotes(img: HTMLImageElement, notes: Note[]): Promise<B
 		ctx.clip();
 		ctx.imageSmoothingQuality = 'high';
 		ctx.drawImage(blur, 0, 0, c.width, c.height);
-		ctx.fillStyle = tint.color.replace(')', ' / 0.8)');
+		ctx.fillStyle = tint.color.replace(')', ' / 0.9)');
 		ctx.fill();
 		ctx.restore();
 		ctx.fillStyle = tint.dark ? 'white' : 'black';
