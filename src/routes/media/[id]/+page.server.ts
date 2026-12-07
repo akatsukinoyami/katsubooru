@@ -121,6 +121,10 @@ export const actions = {
 		if (!canTranslate(m.ext)) error(404, 'Not found');
 		if (!startJob(m.id, 'translate', () => translateMedia(m, locals.lang))) return fail(409, { busy: true });
 	},
+	autoTranslate: ({ cookies, url }) => {
+		const on = cookies.get(AUTO_TRANSLATE_COOKIE) !== '1';
+		cookies.set(AUTO_TRANSLATE_COOKIE, on ? '1' : '0', { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', maxAge: 60 * 60 * 24 * 365 });
+	},
 	translateNotes: ({ params, locals }) => {
 		if (!DEEPSEEK_API_KEY) error(404, 'Not found');
 		need(locals, 'notes.edit');
