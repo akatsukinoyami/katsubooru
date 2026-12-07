@@ -81,6 +81,8 @@
 			el.style.borderRadius = c.oval ? '50%' : '';
 			el.style.setProperty('--pad', c.oval ? '-8%' : '0');
 			el.style.color = c.dark ? 'white' : 'black';
+			// An outline like a drawn bubble: a note a bit off its bubble then looks like a bubble of its own.
+			el.style.setProperty('--line', c.dark ? 'white' : 'black');
 		};
 		const ro = new ResizeObserver(run);
 		ro.observe(el.parentElement!);
@@ -226,7 +228,7 @@
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
 						<!-- A narrow box gets at least 4em (a word or two per line), around the same centre, but stays inside the picture. -->
 						<div use:fit={{ n, pic }}
-							class="absolute isolate flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 p-0.5 before:absolute before:inset-[var(--pad,0)] before:-z-10 before:rounded-[inherit] before:bg-[var(--bg,rgb(255_255_255/0.95))] before:backdrop-blur-xs text-center leading-tight text-black"
+							class="absolute isolate flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 p-0.5 before:absolute before:inset-[var(--pad,0)] before:-z-10 before:rounded-[inherit] before:bg-[var(--bg,rgb(255_255_255/0.95))] before:backdrop-blur-xs before:border-[1.5px] before:border-[var(--line,black)] text-center leading-tight text-black"
 							style:--w="max({pct(n.width, m.width)}, 4em)"
 							style:left="clamp(0px, calc({pct(n.x + n.width / 2, m.width)} - var(--w) / 2), calc(100% - var(--w)))"
 							style:width="var(--w)" style:top={pct(n.y, m.height)} style:min-height={pct(n.height, m.height)}
