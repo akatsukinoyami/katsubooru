@@ -39,3 +39,10 @@ test('noteTint: a page of plain text (corners on text strokes) keeps the rectang
 	for (let i = 0; i < 30 * 30; i++) px.set(i % 30 % 3 === 1 ? [20, 20, 20, 255] : [255, 255, 255, 255], i * 4);
 	expect(noteTint(px, 30, { x: 0, y: 0, width: 30, height: 30 }, { x: 0, y: 0, width: 30, height: 30 }).oval).toBe(false);
 });
+
+test('noteTint: white bubble with an outline on a white page (box = the bubble shrunk 8%) gets the ellipse', () => {
+	const px = new Uint8ClampedArray(40 * 40 * 4);
+	for (let y = 0; y < 40; y++)
+		for (let x = 0; x < 40; x++) px.set(Math.abs(Math.hypot(x - 19.5, y - 19.5) - 18) < 1 ? [20, 20, 20, 255] : [255, 255, 255, 255], (y * 40 + x) * 4);
+	expect(noteTint(px, 40, { x: 5, y: 5, width: 30, height: 30 }).oval).toBe(true);
+});

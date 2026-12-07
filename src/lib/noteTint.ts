@@ -6,6 +6,7 @@ export type Tint = { color: string; dark: boolean; oval: boolean };
  * oval: two or more corners of `shown` (the box on screen, often bigger than the note) are another colour:
  * it sticks out of a round bubble, and an ellipse covers it better.
  * A corner is a small patch, not one pixel: a corner on a text stroke (a page of plain text) is still the fill.
+ * Or the bubble's outline lies just inside the corner (see `ring`).
  */
 type Box = { x: number; y: number; width: number; height: number };
 export function noteTint(px: Uint8ClampedArray, w: number, box: Box, shown: Box = box): Tint {
@@ -31,6 +32,15 @@ export function noteTint(px: Uint8ClampedArray, w: number, box: Box, shown: Box 
 	const d = Math.max(1, Math.min(shown.width, shown.height) / 40);
 	const offs = [-2, -1, 0, 1, 2].map((o) => o * d);
 	const away = (cx: number, cy: number) => offs.flatMap((ox) => offs.map((oy) => at(cx + ox, cy + oy))).filter(far).length > 12;
-	const oval = [away(x0, y0), away(x1, y0), away(x0, y1), away(x1, y1)].filter(Boolean).length >= 2;
+	// A white bubble on a white page: the corner is the same white, but the bubble's outline crosses the way in.
+	// 12 steps over the first 30% of the line to the centre: 1–3 outline hits early, then only fill. Text strokes hit more often.
+	const [mx, my] = [shown.x + shown.width / 2, shown.y + shown.height / 2];
+	const ring = (cx: number, cy: number) => {
+		const hits = Array.from({ length: 12 }, (_, i) => far(at(cx + ((mx - cx) * 0.3 * i) / 11, cy + ((my - cy) * 0.3 * i) / 11)));
+		const n = hits.filter(Boolean).length;
+		return n >= 1 && n <= 3 && hits.lastIndexOf(true) < 8;
+	};
+	const round = (cx: number, cy: number) => away(cx, cy) || ring(cx, cy);
+	const oval = [round(x0, y0), round(x1, y0), round(x0, y1), round(x1, y1)].filter(Boolean).length >= 2;
 	return { color: `rgb(${fill.join(' ')})`, dark: 0.299 * fill[0] + 0.587 * fill[1] + 0.114 * fill[2] < 128, oval };
 }

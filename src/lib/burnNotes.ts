@@ -40,7 +40,7 @@ export async function burnNotes(img: HTMLImageElement, notes: Note[]): Promise<B
 	sctx.drawImage(c, 0, 0, small.width, small.height);
 	const px = sctx.getImageData(0, 0, small.width, small.height).data;
 
-	// Blurred copy for the note backdrops: halved down to ~1/16 and doubled back up, each step smooths a bit.
+	// Blurred copy for the note backdrops: halved down to 1/4 and doubled back up, each step smooths a bit (~4 px on screen).
 	// ctx.filter = 'blur()' is missing in older Safari; one big jump down and up looks like dots.
 	const scaled = (from: HTMLCanvasElement, w: number, h: number) => {
 		const to = document.createElement('canvas');
@@ -51,8 +51,8 @@ export async function burnNotes(img: HTMLImageElement, notes: Note[]): Promise<B
 		return to;
 	};
 	let blur = small;
-	for (let i = 0; i < 4; i++) blur = scaled(blur, blur.width >> 1, blur.height >> 1);
-	for (let i = 3; i >= 0; i--) blur = scaled(blur, small.width >> i, small.height >> i);
+	for (let i = 0; i < 2; i++) blur = scaled(blur, blur.width >> 1, blur.height >> 1);
+	for (let i = 1; i >= 0; i--) blur = scaled(blur, small.width >> i, small.height >> i);
 
 	// Same sizes as on screen, where the picture is ~800 px wide: text 12–16 px, a box at least 4 letters wide.
 	const unit = c.width / 800;
@@ -74,7 +74,7 @@ export async function burnNotes(img: HTMLImageElement, notes: Note[]): Promise<B
 		// Like on screen: the blurred picture, then the bubble colour see-through over it.
 		ctx.save();
 		ctx.beginPath();
-		if (tint.oval) ctx.ellipse(bx + bw / 2, y + bh / 2, bw / 2 + size * 0.6, bh / 2 + size * 0.6, 0, 0, Math.PI * 2);
+		if (tint.oval) ctx.ellipse(bx + bw / 2, y + bh / 2, bw * 0.58, bh * 0.58, 0, 0, Math.PI * 2);
 		else ctx.rect(bx, y, bw, bh);
 		ctx.clip();
 		ctx.imageSmoothingQuality = 'high';
