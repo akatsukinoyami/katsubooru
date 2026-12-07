@@ -47,7 +47,7 @@
 	let showOriginal = $state(false);
 	// The notes of the viewer's language only (no English next to Russian); none yet: the originals.
 	const layer = $derived(data.notes.filter((n) => n.inLang));
-	const shownNotes = $derived(withoutCovered(showOriginal || !layer.length ? data.notes : layer).map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation, lang: showOriginal || !n.translation ? undefined : data.lang })));
+	const shownNotes = $derived(withoutCovered(showOriginal || !layer.length ? data.notes : layer).map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation, lang: showOriginal || !n.translation ? (n.ocr ? 'ja' : 'en') : data.lang })));
 	// Auto-translate while reading a set: a page with no translation yet sends its translate form once.
 	// shortcut: a page with no text is read again on each visit (OCR only, DeepSeek is not called); a "no text" mark would stop that.
 	let autoForm = $state<HTMLFormElement>();
@@ -71,7 +71,10 @@
 			const h = (wrap.clientHeight * n.height) / m.height + 1;
 			let px = 16;
 			el.style.fontSize = `${px}px`;
+			// A word too wide must show as overflow here (smaller font first); only at 12 px it may break.
+			el.style.overflowWrap = 'normal';
 			while (px > 12 && (el.scrollHeight > h || el.scrollWidth > el.clientWidth)) el.style.fontSize = `${--px}px`;
+			el.style.overflowWrap = '';
 			if (!pic || !wrap.clientWidth) return;
 			const s = pic.w / m.width, k = pic.w / wrap.clientWidth; // picture pixels → copy pixels, screen pixels → copy pixels
 			const c = noteTint(pic.px, pic.w, { x: n.x * s, y: n.y * s, width: n.width * s, height: n.height * s },
