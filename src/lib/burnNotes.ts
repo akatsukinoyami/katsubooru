@@ -40,6 +40,20 @@ export async function burnNotes(img: HTMLImageElement, notes: Note[]): Promise<B
 	sctx.drawImage(c, 0, 0, small.width, small.height);
 	const px = sctx.getImageData(0, 0, small.width, small.height).data;
 
+	// Blurred copy for the note backdrops: halved down to ~1/16 and doubled back up, each step smooths a bit.
+	// ctx.filter = 'blur()' is missing in older Safari; one big jump down and up looks like dots.
+	const scaled = (from: HTMLCanvasElement, w: number, h: number) => {
+		const to = document.createElement('canvas');
+		[to.width, to.height] = [Math.max(1, w), Math.max(1, h)];
+		const g = to.getContext('2d')!;
+		g.imageSmoothingQuality = 'high';
+		g.drawImage(from, 0, 0, to.width, to.height);
+		return to;
+	};
+	let blur = small;
+	for (let i = 0; i < 4; i++) blur = scaled(blur, blur.width >> 1, blur.height >> 1);
+	for (let i = 3; i >= 0; i--) blur = scaled(blur, small.width >> i, small.height >> i);
+
 	// Same sizes as on screen, where the picture is ~800 px wide: text 12–16 px, a box at least 4 letters wide.
 	const unit = c.width / 800;
 	for (const n of notes) {
@@ -57,11 +71,17 @@ export async function burnNotes(img: HTMLImageElement, notes: Note[]): Promise<B
 		const bh = Math.max(h, lines.length * size * 1.2 + size / 2);
 		const bx = Math.min(Math.max(x + w / 2 - bw / 2, 0), c.width - bw);
 		const tint = noteTint(px, small.width, { x: x * k, y: y * k, width: w * k, height: h * k }, { x: bx * k, y: y * k, width: bw * k, height: bh * k });
-		ctx.fillStyle = tint.color;
+		// Like on screen: the blurred picture, then the bubble colour see-through over it.
+		ctx.save();
 		ctx.beginPath();
 		if (tint.oval) ctx.ellipse(bx + bw / 2, y + bh / 2, bw / 2 + size * 0.6, bh / 2 + size * 0.6, 0, 0, Math.PI * 2);
 		else ctx.rect(bx, y, bw, bh);
+		ctx.clip();
+		ctx.imageSmoothingQuality = 'high';
+		ctx.drawImage(blur, 0, 0, c.width, c.height);
+		ctx.fillStyle = tint.color.replace(')', ' / 0.8)');
 		ctx.fill();
+		ctx.restore();
 		ctx.fillStyle = tint.dark ? 'white' : 'black';
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';

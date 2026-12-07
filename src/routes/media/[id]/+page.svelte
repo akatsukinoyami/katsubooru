@@ -74,10 +74,11 @@
 			const s = pic.w / m.width, k = pic.w / wrap.clientWidth; // picture pixels → copy pixels, screen pixels → copy pixels
 			const c = noteTint(pic.px, pic.w, { x: n.x * s, y: n.y * s, width: n.width * s, height: n.height * s },
 				{ x: el.offsetLeft * k, y: el.offsetTop * k, width: el.offsetWidth * k, height: el.offsetHeight * k });
-			el.style.background = c.color;
-			// Round: an ellipse a bit bigger than the text (same-colour shadow), so the corners of the text stay on colour.
+			// The backdrop (::before) is the bubble colour, see-through over the blurred picture: gradients in the bubble stay.
+			el.style.setProperty('--bg', c.color.replace(')', ' / 0.8)'));
+			// Round: an ellipse a bit bigger than the text, so the corners of the text stay on colour.
 			el.style.borderRadius = c.oval ? '50%' : '';
-			el.style.boxShadow = c.oval ? `0 0 0 0.6em ${c.color}` : '';
+			el.style.setProperty('--pad', c.oval ? '-0.6em' : '0');
 			el.style.color = c.dark ? 'white' : 'black';
 		};
 		const ro = new ResizeObserver(run);
@@ -224,7 +225,7 @@
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
 						<!-- A narrow box gets at least 4em (a word or two per line), around the same centre, but stays inside the picture. -->
 						<div use:fit={{ n, pic }}
-							class="absolute flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 bg-white/95 p-0.5 text-center leading-tight text-black"
+							class="absolute isolate flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 p-0.5 before:absolute before:inset-[var(--pad,0)] before:-z-10 before:rounded-[inherit] before:bg-[var(--bg,rgb(255_255_255/0.95))] before:backdrop-blur-sm text-center leading-tight text-black"
 							style:--w="max({pct(n.width, m.width)}, 4em)"
 							style:left="clamp(0px, calc({pct(n.x + n.width / 2, m.width)} - var(--w) / 2), calc(100% - var(--w)))"
 							style:width="var(--w)" style:top={pct(n.y, m.height)} style:min-height={pct(n.height, m.height)}
