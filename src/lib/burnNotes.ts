@@ -4,7 +4,10 @@ import { noteTint } from './noteTint';
 type Note = { x: number; y: number; width: number; height: number; body: string };
 const MAX_PX = 16_000_000; // Safari draws nothing on a bigger canvas
 
-/** Lines of `text` no wider than `max`. Words split at spaces; a word (or Japanese without spaces) too long splits by letter. */
+/**
+ * Lines of `text` no wider than `max`. Words split at spaces; a word (or Japanese without spaces) too long splits by letter,
+ * with a hyphen in Latin and Cyrillic. shortcut: anywhere, not at syllables; a hyphenation library would do that.
+ */
 export function wrap(text: string, max: number, measure: (s: string) => number): string[] {
 	const out: string[] = [];
 	for (const para of text.split('\n')) {
@@ -13,8 +16,9 @@ export function wrap(text: string, max: number, measure: (s: string) => number):
 			if (measure(line + word) <= max) { line += word; continue; }
 			if (line) out.push(line.trimEnd());
 			line = '';
+			const hy = /[\p{Script=Latin}\p{Script=Cyrillic}]/u.test(word) ? '-' : '';
 			for (const ch of word) {
-				if (line && measure(line + ch) > max) { out.push(line); line = ''; }
+				if (line && measure(line + ch + hy) > max) { out.push(line + hy); line = ''; }
 				line += ch;
 			}
 		}

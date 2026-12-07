@@ -47,7 +47,7 @@
 	let showOriginal = $state(false);
 	// The notes of the viewer's language only (no English next to Russian); none yet: the originals.
 	const layer = $derived(data.notes.filter((n) => n.inLang));
-	const shownNotes = $derived(withoutCovered(showOriginal || !layer.length ? data.notes : layer).map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation })));
+	const shownNotes = $derived(withoutCovered(showOriginal || !layer.length ? data.notes : layer).map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation, lang: showOriginal || !n.translation ? undefined : data.lang })));
 	// Auto-translate while reading a set: a page with no translation yet sends its translate form once.
 	// shortcut: a page with no text is read again on each visit (OCR only, DeepSeek is not called); a "no text" mark would stop that.
 	let autoForm = $state<HTMLFormElement>();
@@ -227,8 +227,10 @@
 					{#each shownNotes as n, i (i)}
 						<!-- Text written over the original, like a scanlation. Box in % of the image, so it follows the shown size. -->
 						<!-- A narrow box gets at least 4em (a word or two per line), around the same centre, but stays inside the picture. -->
+						<!-- Long words: hyphens by the rules of `lang`; wrap-anywhere, as break-words does not shrink a flex item and the word stuck out. -->
 						<div use:fit={{ n, pic }}
-							class="absolute isolate flex items-center justify-center whitespace-pre-line break-words rounded-sm hover:z-10 p-0.5 before:absolute before:inset-[var(--pad,0)] before:-z-10 before:rounded-[inherit] before:bg-[var(--bg,rgb(255_255_255/0.95))] before:backdrop-blur-xs text-center leading-tight text-black"
+							lang={n.lang}
+							class="absolute isolate flex items-center justify-center whitespace-pre-line hyphens-auto wrap-anywhere rounded-sm hover:z-10 p-0.5 before:absolute before:inset-[var(--pad,0)] before:-z-10 before:rounded-[inherit] before:bg-[var(--bg,rgb(255_255_255/0.95))] before:backdrop-blur-xs text-center leading-tight text-black"
 							style:--w="max({pct(n.width, m.width)}, 4em)"
 							style:left="clamp(0px, calc({pct(n.x + n.width / 2, m.width)} - var(--w) / 2), calc(100% - var(--w)))"
 							style:width="var(--w)" style:top={pct(n.y, m.height)} style:min-height={pct(n.height, m.height)}
