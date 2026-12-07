@@ -33,3 +33,14 @@ export function fromRussianLayout(s: string) {
 	const out = s.replace(/[а-яё]/g, (c) => EN[RU.indexOf(c)]);
 	return out === s ? undefined : out;
 }
+
+type NoteBox = { x: number; y: number; width: number; height: number; ocr: boolean };
+/** A site note under an OCR note is the same bubble twice (the page was read after its notes came): show the OCR one only. */
+export function withoutCovered<T extends NoteBox>(notes: T[]): T[] {
+	const ocr = notes.filter((n) => n.ocr);
+	const inside = (n: NoteBox, o: NoteBox) => {
+		const [cx, cy] = [n.x + n.width / 2, n.y + n.height / 2];
+		return o.x <= cx && cx <= o.x + o.width && o.y <= cy && cy <= o.y + o.height;
+	};
+	return notes.filter((n) => n.ocr || !ocr.some((o) => inside(n, o)));
+}

@@ -3,7 +3,7 @@
 	import { RATING_LABEL } from '#lib/rating.ts';
 	import { msg } from '#lib/i18n.ts';
 	import Icon from '#lib/components/Icon.svelte';
-	import { linkParts } from '#lib/text.ts';
+	import { linkParts, withoutCovered } from '#lib/text.ts';
 	import { noteTint } from '#lib/noteTint.ts';
 	import MissingPages from '#lib/components/MissingPages.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -45,7 +45,7 @@
 	let showNotes = $state(true);
 	// Our translation over the picture, or the text as it was (site note or OCR) to check it.
 	let showOriginal = $state(false);
-	const shownNotes = $derived(data.notes.map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation })));
+	const shownNotes = $derived(withoutCovered(data.notes).map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation })));
 	// Auto-translate while reading a set: a page with no translation yet sends its translate form once.
 	// shortcut: a page with no text is read again on each visit (OCR only, DeepSeek is not called); a "no text" mark would stop that.
 	let autoForm = $state<HTMLFormElement>();
