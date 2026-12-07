@@ -46,6 +46,18 @@
   .btn svg {
     @apply size-5;
   }
+  /* A tool tile: icon above, short label below, fixed size, so tiles never move. */
+  .tile {
+    @apply flex w-18 shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1 text-[10px] text-zinc-400
+      hover:text-zinc-100 active:scale-95 disabled:cursor-default disabled:text-zinc-600 disabled:active:scale-100
+      aria-pressed:text-sky-400;
+  }
+  .tile svg {
+    @apply size-[22px];
+  }
+  .tile span {
+    @apply max-w-full truncate px-0.5;
+  }
 
   .input {
     @apply w-full rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1.5

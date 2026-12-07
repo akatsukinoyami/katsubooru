@@ -257,73 +257,68 @@
 		{/if}
 		</div>
 		<div bind:clientHeight={below} bind:this={strips}>
-				<!-- Tool panel: every action on this picture, in one row that wraps. -->
-				<div class="mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-sm">
-					<button class="btn btn-ghost btn-sm" disabled={sharing} onclick={() => share(false)} title={t('Share the file')} aria-label={t('Share the file')}><Icon name="share" /></button>
-					{#if !isVideo && data.notes.length && !editNotes}
-						<button class="btn btn-ghost btn-sm" disabled={sharing} onclick={() => share(true)} title={t('Share the picture with the notes drawn in')}><Icon name="share" />{t('With notes')}</button>
+				<!-- Tool panel: tiles with an icon and a label. A tile hides only when this user or picture can never use it; else it greys out, so tiles keep their place. -->
+				<div class="mt-2 flex flex-wrap gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
+					<button class="tile" disabled={sharing} onclick={() => share(false)} title={t('Share the file')}><Icon name="share" /><span>{t('Share')}</span></button>
+					{#if !isVideo}
+						<button class="tile" disabled={sharing || !data.notes.length || editNotes} onclick={() => share(true)} title={t('Share the picture with the notes drawn in')}><Icon name="shareNotes" /><span>{t('With notes')}</span></button>
 					{/if}
-					{#if data.canSuggest && !editNotes}
+					{#if data.canSuggest}
 						<form method="POST" action="?/retag" class="contents" use:enhance={() => async ({ update }) => update({ reset: false })}>
-							<button class="btn btn-ghost btn-sm" disabled={suggesting} title={t('Tag again with the model')} aria-label={t('Tag again with the model')}><Icon name="autoTag" /></button>
+							<button class="tile" disabled={suggesting || editNotes} title={t('Tag again with the model')}><Icon name="autoTag" /><span>{t('Auto-tag')}</span></button>
 						</form>
 					{/if}
 					{#if noteTools}
-					{#if data.notes.length}
-					<button class="btn btn-ghost btn-sm" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes} disabled={editNotes}>
-						{showNotes ? t('Hide translation notes ({n})', { n: data.notes.length }) : t('Show translation notes ({n})', { n: data.notes.length })}
-					</button>
-					{/if}
-					{#if showNotes && !editNotes && data.notes.some((n) => n.translation)}
-						<button class="btn btn-ghost btn-sm" onclick={() => (showOriginal = !showOriginal)} aria-pressed={showOriginal}>
-							{showOriginal ? t('Show translation') : t('Show original')}
+						<button class="tile" onclick={() => (showNotes = !showNotes)} aria-pressed={showNotes} disabled={!data.notes.length || editNotes} title={t('Show or hide the translation notes')}>
+							<Icon name="notes" /><span>{t('Notes ({n})', { n: data.notes.length })}</span>
+						</button>
+						<button class="tile" onclick={() => (showOriginal = !showOriginal)} aria-pressed={showOriginal} disabled={!showNotes || editNotes || !data.notes.some((n) => n.translation)} title={t('Show the original text instead of the translation')}>
+							<Icon name="original" /><span>{t('Original')}</span>
 						</button>
 					{/if}
-					{#if data.canTranslateNotes && !editNotes && data.notes.some((n) => !n.ocr)}
-						{@const again = data.notes.some((n) => n.translated)}
+					{#if data.canTranslateNotes && !isVideo && data.notes.some((n) => !n.ocr)}
 						<form method="POST" action="?/translateNotes" class="contents" bind:this={autoForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
-							<button class="btn btn-ghost btn-sm" disabled={translating} title={t('Translate the text of the site notes into your language')}>
-								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate notes again') : t('Translate notes')}
-							</button>
+							<button class="tile" disabled={translating || editNotes} title={t('Translate the text of the site notes into your language')}><Icon name="translate" /><span>{t('Translate')}</span></button>
 						</form>
-					{:else if data.canTranslate && !editNotes}
-						{@const again = data.notes.some((n) => n.ocr)}
+					{:else if data.canTranslate && !isVideo}
 						<form method="POST" action="?/translate" class="contents" bind:this={autoForm} use:enhance={() => async ({ update }) => update({ reset: false })}>
-							<button class="btn btn-ghost btn-sm" disabled={translating}
-								title={again ? t('Read the text and translate again (replaces the earlier translation)') : t('Read the text on the picture and translate it')}>
-								<Icon name="translate" />{translating ? t('Translating…') : again ? t('Translate again') : t('Translate')}
+							<button class="tile" disabled={translating || editNotes}
+								title={data.notes.some((n) => n.ocr) ? t('Read the text and translate again (replaces the earlier translation)') : t('Read the text on the picture and translate it')}>
+								<Icon name="translate" /><span>{t('Translate')}</span>
 							</button>
 						</form>
 					{/if}
-					{#if data.sets.length && (data.canTranslate || data.canTranslateNotes) && !editNotes}
+					{#if data.sets.length && (data.canTranslate || data.canTranslateNotes)}
 						<form method="POST" action="?/autoTranslate" class="contents" use:enhance={() => async ({ update }) => update({ reset: false })}>
-							<button class="btn btn-ghost btn-sm" aria-pressed={data.autoTranslate} title={t('Translate each page of a set when it opens')}>
-								<Icon name={data.autoTranslate ? 'translate' : 'translateOff'} />{data.autoTranslate ? t('Auto-translate: on') : t('Auto-translate: off')}
+							<button class="tile" aria-pressed={data.autoTranslate} disabled={editNotes} title={t('Translate each page of a set when it opens')}>
+								<Icon name={data.autoTranslate ? 'translate' : 'translateOff'} /><span>{t('Auto-translate')}</span>
 							</button>
 						</form>
 					{/if}
-					{#if job?.kind !== 'retag' && job?.state === 'done'}<span role="status" class="text-xs text-zinc-400">{t('Text boxes translated: {n}', { n: job.n ?? 0 })}</span>{/if}
-					{#if job?.kind !== 'retag' && job?.state === 'failed'}<span role="alert" class="text-xs text-red-400">{t('Translation failed: {e}', { e: job.error ?? '' })}</span>{/if}
-					{#if data.notes.length && data.canEditNotes}
-						{#if !editNotes}
-							<button class="btn btn-ghost btn-sm" onclick={() => { editNotes = true; showNotes = true; }} title={t('Move and resize notes')} aria-label={t('Move and resize notes')}><Icon name="edit" /></button>
-						{:else}
-							<form method="POST" action="?/note" class="contents"
-								use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') { edits = {}; editNotes = false; } }}>
-								{#each Object.entries(edits) as [id, b] (id)}
-									<input type="hidden" name="id" value={id} /><input type="hidden" name="x" value={b.x} /><input type="hidden" name="y" value={b.y} />
-									<input type="hidden" name="width" value={b.width} /><input type="hidden" name="height" value={b.height} />
-								{/each}
-								<button class="btn btn-sm" disabled={!changed} title={t('Save note changes')} aria-label={t('Save note changes')}><Icon name="save" />{t('Save ({n})', { n: changed })}</button>
-							</form>
-							<button class="btn btn-ghost btn-sm" onclick={stopEditing} title={t('Cancel')} aria-label={t('Cancel')}><Icon name="close" /></button>
-							<span class="text-xs text-zinc-400">{t('Drag a box to move it, its corner to resize it.')}</span>
-						{/if}
+					{#if noteTools && data.canEditNotes}
+						<button class="tile" disabled={!data.notes.length} onclick={() => (editNotes ? stopEditing() : ((editNotes = true), (showNotes = true)))} aria-pressed={editNotes}
+							title={editNotes ? t('Cancel') : t('Move and resize notes')}>
+							<Icon name={editNotes ? 'close' : 'edit'} /><span>{editNotes ? t('Cancel') : t('Edit')}</span>
+						</button>
+						<form method="POST" action="?/note" class="contents"
+							use:enhance={() => async ({ result, update }) => { await update(); if (result.type === 'success') { edits = {}; editNotes = false; } }}>
+							{#each Object.entries(edits) as [id, b] (id)}
+								<input type="hidden" name="id" value={id} /><input type="hidden" name="x" value={b.x} /><input type="hidden" name="y" value={b.y} />
+								<input type="hidden" name="width" value={b.width} /><input type="hidden" name="height" value={b.height} />
+							{/each}
+							<button class="tile" disabled={!editNotes || !changed} title={t('Save note changes')}><Icon name="save" /><span>{t('Save')}</span></button>
+						</form>
 					{/if}
-					{/if}
-					{#if suggesting}<span role="status" class="text-xs text-zinc-400">{t('The model is tagging this…')}</span>{/if}
-					{#if job?.kind === 'retag' && job.state === 'failed'}<span role="alert" class="text-xs text-red-400">{t('Tagging failed: {e}', { e: job.error ?? '' })}</span>{/if}
-					{#if form && 'busy' in form}<span role="alert" class="text-xs text-red-400">{t('Busy with this picture already')}</span>{/if}
+				</div>
+				<!-- Status lines go below the tiles, so the tiles do not move. -->
+				<div class="flex flex-wrap gap-x-3 text-xs">
+					{#if editNotes}<span class="text-zinc-400">{t('Drag a box to move it, its corner to resize it.')}</span>{/if}
+					{#if translating}<span role="status" class="text-zinc-400">{t('Translating…')}</span>{/if}
+					{#if job?.kind !== 'retag' && job?.state === 'done'}<span role="status" class="text-zinc-400">{t('Text boxes translated: {n}', { n: job.n ?? 0 })}</span>{/if}
+					{#if job?.kind !== 'retag' && job?.state === 'failed'}<span role="alert" class="text-red-400">{t('Translation failed: {e}', { e: job.error ?? '' })}</span>{/if}
+					{#if suggesting}<span role="status" class="text-zinc-400">{t('The model is tagging this…')}</span>{/if}
+					{#if job?.kind === 'retag' && job.state === 'failed'}<span role="alert" class="text-red-400">{t('Tagging failed: {e}', { e: job.error ?? '' })}</span>{/if}
+					{#if form && 'busy' in form}<span role="alert" class="text-red-400">{t('Busy with this picture already')}</span>{/if}
 				</div>
 		{#each lists as l (l.key)}
 			{@const p = near(l.ids, -1)}

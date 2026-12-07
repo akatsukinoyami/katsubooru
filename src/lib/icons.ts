@@ -4,7 +4,7 @@ import {
 	mdiMagnify, mdiCog, mdiApplicationCogOutline, mdiLogin, mdiLogout, mdiPlus, mdiTrashCanOutline, mdiReload,
 	mdiPause, mdiPlay, mdiContentSave, mdiArrowLeft, mdiChevronLeft, mdiChevronRight, mdiChevronDoubleLeft, mdiChevronDoubleRight,
 	mdiDownload, mdiOpenInNew, mdiPostOutline, mdiBookOpenPageVariantOutline, mdiPencil, mdiDatabaseOutline, mdiWrenchOutline, mdiAlertCircle, mdiTagMultipleOutline, mdiClose, mdiStar, mdiStarOutline, mdiInformationOutline, mdiAutoFix, mdiTextBoxOutline, mdiAccountMultipleOutline, mdiKeyVariant, mdiBellOutline,
-	mdiTranslate, mdiTranslateOff, mdiShareVariant
+	mdiTranslate, mdiTranslateOff, mdiShareVariant, mdiMessageTextOutline, mdiMessageImageOutline, mdiFormatText
 } from '@mdi/js';
 
 export const ICONS = {
@@ -44,6 +44,9 @@ export const ICONS = {
 	subs: mdiBellOutline,
 	translate: mdiTranslate,
 	translateOff: mdiTranslateOff,
-	share: mdiShareVariant
+	share: mdiShareVariant,
+	shareNotes: mdiMessageImageOutline,
+	notes: mdiMessageTextOutline,
+	original: mdiFormatText
 };
 export type IconName = keyof typeof ICONS;
