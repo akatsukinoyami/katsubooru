@@ -10,7 +10,26 @@ const MAX_TOKENS = 120; // a bubble is short; stops a model that repeats itself
 const START = 2, END = 3; // decoder_start_token_id, eos_token_id (generation_config.json)
 
 type Fetch = (model: string, files: string[]) => Promise<string>;
-type Box = { x: number; y: number; width: number; height: number; text: string };
+type Rect = { x: number; y: number; width: number; height: number };
+type Box = Rect & { text: string };
+
+/**
+ * The note covers the whole bubble, not only the text: more room for the translation, and the corners of the box
+ * tell a round bubble from a square one. The smallest free bubble around the text's centre, shrunk by 8% on each side:
+ * an ellipse in it (plus the note's padding) stays inside the bubble's outline. No bubble (text outside one): undefined.
+ */
+export function bubbleOf(t: Rect, bubbles: Rect[], taken: Set<Rect>): Rect | undefined {
+	const [cx, cy] = [t.x + t.width / 2, t.y + t.height / 2];
+	const b = bubbles
+		.filter((b) => !taken.has(b) && b.x <= cx && cx <= b.x + b.width && b.y <= cy && cy <= b.y + b.height)
+		.sort((a, b) => a.width * a.height - b.width * b.height)[0];
+	if (!b) return;
+	taken.add(b);
+	const [dx, dy] = [Math.round(b.width * 0.08), Math.round(b.height * 0.08)];
+	// Never smaller than the text itself.
+	const x = Math.min(b.x + dx, t.x), y = Math.min(b.y + dy, t.y);
+	return { x, y, width: Math.max(b.x + b.width - dx, t.x + t.width) - x, height: Math.max(b.y + b.height - dy, t.y + t.height) - y };
+}
 
 let models: Promise<{ det: ort.InferenceSession; enc: ort.InferenceSession; dec: ort.InferenceSession; vocab: string[] }> | undefined;
 const load = (get: Fetch, ep: string) => (models ??= (async () => {
@@ -48,16 +67,21 @@ export async function ocr(file: Uint8Array, w: number, h: number, get: Fetch, ep
 		orig_target_sizes: new ort.Tensor('int64', BigInt64Array.from([BigInt(w), BigInt(h)]), [1, 2])
 	});
 	const [labels, boxes, scores] = [out.labels.data as BigInt64Array, out.boxes.data as Float32Array, out.scores.data as Float32Array];
-	const found: Box[] = [];
+	const found: Box[] = [], bubbles: Rect[] = [], texts: Rect[] = [];
 	for (let i = 0; i < scores.length; i++) {
-		if (scores[i] < MIN_SCORE || labels[i] === 0n) continue;
+		if (scores[i] < MIN_SCORE) continue;
 		const x = Math.max(0, Math.floor(boxes[i * 4])), y = Math.max(0, Math.floor(boxes[i * 4 + 1]));
 		const width = Math.min(w, Math.ceil(boxes[i * 4 + 2])) - x, height = Math.min(h, Math.ceil(boxes[i * 4 + 3])) - y;
-		if (width < 8 || height < 8) continue;
+		if (width >= 8 && height >= 8) (labels[i] === 0n ? bubbles : texts).push({ x, y, width, height });
+	}
+	const taken = new Set<Rect>();
+	for (const { x, y, width, height } of texts) {
 		// Gray first, like manga-ocr does: colour of the page says nothing about the text.
 		const enc = await m.enc.run({ pixel_values: chw(await rgb(file, R, `crop=${width}:${height}:${x}:${y},`, true), R, 0.5, 0.5) });
 		const text = await read(m, enc.last_hidden_state);
-		if (text) found.push({ x, y, width, height, text });
+		if (!text) continue;
+		const b = bubbleOf({ x, y, width, height }, bubbles, taken);
+		found.push({ ...(b ?? { x, y, width, height }), text });
 	}
 	// Manga order: right to left, then top to bottom.
 	return found.sort((a, b) => b.x + b.width - (a.x + a.width) || a.y - b.y);
