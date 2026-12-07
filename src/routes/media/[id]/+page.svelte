@@ -45,7 +45,9 @@
 	let showNotes = $state(true);
 	// Our translation over the picture, or the text as it was (site note or OCR) to check it.
 	let showOriginal = $state(false);
-	const shownNotes = $derived(withoutCovered(data.notes).map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation })));
+	// The notes of the viewer's language only (no English next to Russian); none yet: the originals.
+	const layer = $derived(data.notes.filter((n) => n.inLang));
+	const shownNotes = $derived(withoutCovered(showOriginal || !layer.length ? data.notes : layer).map((n) => ({ ...n, body: showOriginal || !n.translation ? n.body : n.translation })));
 	// Auto-translate while reading a set: a page with no translation yet sends its translate form once.
 	// shortcut: a page with no text is read again on each visit (OCR only, DeepSeek is not called); a "no text" mark would stop that.
 	let autoForm = $state<HTMLFormElement>();

@@ -39,8 +39,13 @@ export const load = ({ params, locals, cookies }) => {
 		{ title: p.commentTitle, body: p.commentBody, titleEn: p.commentTitleEn, bodyEn: p.commentBodyEn }
 	])).values()];
 	const notes = rows.length
-		? db.select({ id: note.id, ocr: note.ocr, translation: note.translation, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
-			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map((n) => ({ ...n, translated: !!n.translation, body: noteText(n.body) }))
+		? db.select({ id: note.id, ocr: note.ocr, translation: note.translation, translationLang: note.translationLang, x: note.x, y: note.y, width: note.width, height: note.height, body: note.body }).from(note)
+			.where(inArray(note.postId, rows.map((r) => r.post.id))).all().map(({ translationLang, ...n }) => {
+				// English and Russian notes are apart: a translation made for the other language is not shown.
+				// inLang: the note can be read in the viewer's language. shortcut: site notes are taken as English (Danbooru & co).
+				const translation = translationLang === locals.lang ? n.translation : null;
+				return { ...n, translation, translated: !!translation, inLang: !!translation || (!n.ocr && locals.lang === 'en'), body: noteText(n.body) };
+			})
 		: [];
 	// Where each tag comes from: the sites, or a model with its score.
 	const tags = db.all<{ name: string; type: string; count: number; sources: string; site: number }>(sql`

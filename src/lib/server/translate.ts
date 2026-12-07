@@ -25,7 +25,7 @@ export async function translateMedia(m: { id: number; sha256: string; ext: strin
 	db.transaction((tx) => {
 		tx.delete(note).where(and(inArray(note.postId, posts), eq(note.ocr, true))).run();
 		// "" = DeepSeek found no real text in the box: no note.
-		const keep = data.boxes!.flatMap(({ text, ...box }, i) => (done[i].trim() ? [{ ...box, postId: posts[0], ocr: true, body: text, translation: done[i] }] : []));
+		const keep = data.boxes!.flatMap(({ text, ...box }, i) => (done[i].trim() ? [{ ...box, postId: posts[0], ocr: true, body: text, translation: done[i], translationLang: lang }] : []));
 		if (keep.length) tx.insert(note).values(keep).run();
 	}, { behavior: 'immediate' });
 	return done.filter((t) => t.trim()).length;
@@ -37,7 +37,7 @@ export async function translateNotes(mediaId: number, lang: Lang) {
 		.where(and(eq(post.mediaId, mediaId), eq(note.ocr, false))).orderBy(note.id).all();
 	if (!notes.length) return 0;
 	const done = await deepseek(notes.map((n) => noteText(n.body)), lang, context(mediaId));
-	db.transaction((tx) => notes.forEach((n, i) => tx.update(note).set({ translation: done[i] }).where(eq(note.id, n.id)).run()), { behavior: 'immediate' });
+	db.transaction((tx) => notes.forEach((n, i) => tx.update(note).set({ translation: done[i], translationLang: lang }).where(eq(note.id, n.id)).run()), { behavior: 'immediate' });
 	return notes.length;
 }
 
