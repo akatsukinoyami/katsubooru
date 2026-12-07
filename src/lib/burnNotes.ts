@@ -82,10 +82,6 @@ export async function burnNotes(img: HTMLImageElement, notes: Note[]): Promise<B
 		ctx.fillStyle = tint.color.replace(')', ' / 0.8)');
 		ctx.fill();
 		ctx.restore();
-		// An outline like a drawn bubble, as on screen: hides a note a bit off its bubble.
-		ctx.strokeStyle = tint.dark ? 'white' : 'black';
-		ctx.lineWidth = 1.5 * unit;
-		ctx.stroke();
 		ctx.fillStyle = tint.dark ? 'white' : 'black';
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
