@@ -19,5 +19,8 @@ export const db = drizzle(sqlite, { schema });
 const migrations = { migrationsFolder: process.env.MIGRATIONS_DIR ?? 'drizzle' };
 // Web and worker start together. When the other process applied a migration first, ours fails; the second try sees it done.
 try { migrate(db, migrations); } catch { migrate(db, migrations); }
+// Table stats for the query planner. Without them SQLite picked post_parent over post_media and the worker's alias
+// query ran for hours (2026-12-19). 0x10002 also analyzes tables that have no stats yet; it is quick when they are fresh.
+sqlite.run('PRAGMA optimize = 0x10002');
 
 export { schema };

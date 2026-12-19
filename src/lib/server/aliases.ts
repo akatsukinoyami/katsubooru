@@ -58,20 +58,22 @@ type Pair = { a: string; b: string; shared: number; na: number; nb: number; ms: 
  * The worker finds the candidate pairs and saves them for the admin page.
  */
 export function saveAliasPairs() {
-	// Slow on big data (Mac: 2.4 s per 10k multi-site pictures, NAS ~10x slower), so the worker runs it, not the page.
-	// ms = which sites have each picture. xo = tag t is on site s, but not on site s2 that has the same picture.
-	// CROSS JOIN fixes the join order: else SQLite walks every post of a popular tag (the old query hung the NAS).
+	// Slow on big data (Mac: ~15 s on 30k multi-site pictures, NAS ~10x slower), so the worker runs it, not the page.
+	// ms = which sites have each picture. mt = tag t is on site s's post of picture m. xo = tag t is on site s,
+	// but not on site s2 that has the same picture. Everything works from mt, not from all of post_tag:
+	// going through post_tag by tag walked every post of a popular tag (hours on 100k posts, 2026-12-19).
 	const rows = db.all<Pair>(sql`
 		WITH ms AS MATERIALIZED (
 			SELECT DISTINCT media_id AS m, source_id AS s FROM post
 			WHERE media_id IN (SELECT media_id FROM post GROUP BY media_id HAVING count(DISTINCT source_id) > 1)
 		),
+		mt AS MATERIALIZED (
+			SELECT DISTINCT a.m, a.s, pt.tag_id AS t
+			FROM ms a CROSS JOIN post p ON p.media_id = a.m AND p.source_id = a.s CROSS JOIN post_tag pt ON pt.post_id = p.id
+		),
 		xo AS MATERIALIZED (
-			SELECT DISTINCT a.m, a.s, pt.tag_id AS t, b.s AS s2
-			FROM ms a JOIN ms b ON b.m = a.m AND b.s <> a.s
-			JOIN post p ON p.media_id = a.m AND p.source_id = a.s JOIN post_tag pt ON pt.post_id = p.id
-			WHERE NOT EXISTS (SELECT 1 FROM post q CROSS JOIN post_tag qt ON qt.post_id = q.id AND qt.tag_id = pt.tag_id
-				WHERE q.media_id = a.m AND q.source_id = b.s)
+			SELECT a.m, a.s, a.t, b.s AS s2 FROM mt a JOIN ms b ON b.m = a.m AND b.s <> a.s
+			WHERE NOT EXISTS (SELECT 1 FROM mt c WHERE c.m = a.m AND c.s = b.s AND c.t = a.t)
 		),
 		pair AS (
 			SELECT a.t AS ta, a.s AS sa, b.t AS tb, b.s AS sb, count(DISTINCT a.m) AS shared, group_concat(DISTINCT a.m) AS ms
@@ -81,9 +83,9 @@ export function saveAliasPairs() {
 		-- Pictures with tag t on site s that site s2 also has: the score's denominator.
 		need AS MATERIALIZED (SELECT ta AS t, sa AS s, sb AS s2 FROM pair UNION SELECT tb, sb, sa FROM pair),
 		cnt AS MATERIALIZED (
-			SELECT n.t, n.s, n.s2, count(DISTINCT p.media_id) AS c FROM need n
-			CROSS JOIN post_tag pt ON pt.tag_id = n.t JOIN post p ON p.id = pt.post_id AND p.source_id = n.s
-			WHERE EXISTS (SELECT 1 FROM post q WHERE q.media_id = p.media_id AND q.source_id = n.s2)
+			SELECT n.t, n.s, n.s2, count(*) AS c FROM need n
+			CROSS JOIN mt x ON x.t = n.t AND x.s = n.s
+			WHERE EXISTS (SELECT 1 FROM ms b WHERE b.m = x.m AND b.s = n.s2)
 			GROUP BY n.t, n.s, n.s2
 		)
 		SELECT ta_.name AS a, tb_.name AS b, shared, ms,
