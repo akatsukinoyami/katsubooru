@@ -18,6 +18,18 @@ const tagIn = (names: string[], m: string) => {
 	SELECT 1 FROM auto_tag a JOIN tag t ON t.id = a.tag_id WHERE a.media_id = ${sql.raw(m)}.id AND t.name IN (${list})))`;
 };
 
+// The same as tagIn, as a list of media ids: SQLite starts from a rare tag's few media instead of checking every media.
+// For a common tag (1girl) the list is slower than checking media newest first until a page is full.
+const FEW = 2000;
+const mediaCount = (names: string[]) => db.all<{ n: number }>(sql`SELECT coalesce(sum(media_count), 0) AS n FROM tag
+	WHERE name IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)})`)[0].n;
+const withTag = (names: string[], m: string) => {
+	const list = sql.join(names.map((n) => sql`${n}`), sql`, `);
+	return sql`${sql.raw(m)}.id IN (
+	SELECT p.media_id FROM tag t JOIN post_tag pt ON pt.tag_id = t.id JOIN post p ON p.id = pt.post_id WHERE t.name IN (${list})
+	UNION ALL SELECT a.media_id FROM tag t JOIN auto_tag a ON a.tag_id = t.id WHERE t.name IN (${list}))`;
+};
+
 // Site names are matched like tags: lower case, spaces as `_`.
 const onSite = (name: string, m: string) => sql`EXISTS (
 	SELECT 1 FROM post p JOIN source s ON s.id = p.source_id
@@ -40,7 +52,10 @@ function matchSql(q: ParsedQuery, unsafe: boolean, m: string) {
 	const a = sql.raw(m), where: SQL[] = [sql`1 = 1`];
 	if (!unsafe) where.push(sql`${a}.rating = 'g'`);
 	if (q.rating) where.push(sql`${a}.rating = ${q.rating}`);
-	for (const g of q.groups) where.push(hasAnyTag(g, m));
+	for (const g of q.groups) {
+		const names = withAliases(g);
+		where.push(mediaCount(names) < FEW ? withTag(names, m) : tagIn(names, m));
+	}
 	if (q.exclude.length) where.push(sql`NOT ${hasAnyTag(q.exclude, m)}`);
 	for (const s of q.sources) where.push(onSite(s, m));
 	for (const s of q.notSources) where.push(sql`NOT ${onSite(s, m)}`);
@@ -76,6 +91,9 @@ const orderSql = (o: Order | undefined, seed: number) => ({
 	portrait: sql`1.0 * m.width / m.height`
 })[o ?? 'id_desc'];
 
+// id orders as the primary key: SQLite walks it and stops after one page. `ord` (-m.id) would filter every media, then sort.
+const byIndex = (o: Order | undefined) => (!o || o === 'id_desc' ? sql`m.id DESC` : o === 'id' ? sql`m.id` : undefined);
+
 export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number, seed = 0): MediaRow[] {
 	const matches = (m: string) => matchSql(q, unsafe, m);
 	// Kind for the thumbnail border, only for the rows of this page. Variants: only ones this viewer may see.
@@ -92,7 +110,7 @@ export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number, seed 
 			SELECT m.id, m.sha256, m.ext, m.rating, m.width, m.height, m.variant_of, ${orderSql(q.order, seed)} AS ord FROM media m
 			WHERE ${matches('m')} AND NOT (coalesce(m.variant_of, m.id) != m.id
 				AND EXISTS (SELECT 1 FROM media v WHERE v.id = m.variant_of AND ${matches('v')}))
-			ORDER BY ord, m.id DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
+			ORDER BY ${byIndex(q.order) ?? sql`ord, m.id DESC`} LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}
 		) r ORDER BY r.ord, r.id DESC`);
 }
 
