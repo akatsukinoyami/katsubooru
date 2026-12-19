@@ -1,4 +1,5 @@
 import type { AccountRole } from '../perms';
+import { sql } from 'drizzle-orm';
 import { sqliteTable, integer, real, text, primaryKey, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
 
 // g = general (safe), s = sensitive, q = questionable, e = explicit. Order = strictness.
@@ -68,7 +69,12 @@ export const media = sqliteTable(
 		taggedWith: text('tagged_with'),
 		createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(now)
 	},
-	(t) => [index('media_md5').on(t.md5), index('media_rating').on(t.rating), index('media_variant_of').on(t.variantOf)]
+	(t) => [
+		index('media_md5').on(t.md5), index('media_rating').on(t.rating), index('media_variant_of').on(t.variantOf),
+		// Search orders (search.ts byIndex): the expressions must match there exactly, or SQLite sorts every media.
+		index('media_size').on(t.size), index('media_mpixels').on(sql`${t.width} * ${t.height}`),
+		index('media_aspect').on(sql`1.0 * ${t.width} / ${t.height}`)
+	]
 );
 
 export const post = sqliteTable(

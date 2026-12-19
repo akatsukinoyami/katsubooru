@@ -91,8 +91,16 @@ const orderSql = (o: Order | undefined, seed: number) => ({
 	portrait: sql`1.0 * m.width / m.height`
 })[o ?? 'id_desc'];
 
-// id orders as the primary key: SQLite walks it and stops after one page. `ord` (-m.id) would filter every media, then sort.
-const byIndex = (o: Order | undefined) => (!o || o === 'id_desc' ? sql`m.id DESC` : o === 'id' ? sql`m.id` : undefined);
+// The same order as `ord, m.id DESC`, written as an index (primary key, schema.ts media_*): SQLite walks it and stops
+// after one page. Sorting by `ord` (-m.id) would filter every media first. Keep the expressions as in schema.ts.
+const byIndex = (o: Order | undefined) => ({
+	id_desc: sql`m.id DESC`,
+	id: sql`m.id`,
+	filesize: sql`m.size DESC, m.id DESC`,
+	mpixels: sql`m.width * m.height DESC, m.id DESC`,
+	landscape: sql`1.0 * m.width / m.height DESC, m.id DESC`,
+	portrait: sql`1.0 * m.width / m.height, m.id DESC`
+} as Partial<Record<Order, SQL>>)[o ?? 'id_desc'];
 
 export function searchMedia(q: ParsedQuery, unsafe: boolean, page: number, seed = 0): MediaRow[] {
 	const matches = (m: string) => matchSql(q, unsafe, m);
