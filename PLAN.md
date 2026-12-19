@@ -187,7 +187,7 @@ Sites can name one thing in different ways. Tags stay as the sites give them; an
   Example: Gelbooru `cat_ears`, Danbooru `neko_ears` on the same pictures.
   - Source: only media with posts from 2+ sites.
   - Pair = tag A only on site X's post, tag B only on site Y's post, same media.
-  - Score = shared media / min(media of A, media of B). Suggest when shared >= 5 and score >= 0.8
+  - Score = shared media / max(media of A, media of B) (max: a subset tag is not an alias). Suggest when shared >= 5 and score >= 0.8
     (start values, tune on real data).
   - Computed on page load (one SQL query, fast on current data). Same tag type only, no meta tags.
   - Page shows A, B, counts, a few sample pictures, buttons Make alias / Reject.

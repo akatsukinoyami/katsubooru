@@ -53,7 +53,7 @@ type Pair = { a: string; b: string; shared: number; na: number; nb: number; ms: 
 
 /**
  * Pairs of tags that look like two names of one thing: on the same pictures, tag A only on site X's post,
- * tag B only on site Y's post. Score = shared / the smaller count, both counted on pictures from X and Y.
+ * tag B only on site Y's post. Score = shared / the bigger count, both counted on pictures from X and Y.
  * Same tag type only, no meta (meta tags are site bookkeeping: `translated` vs `translation_request`).
  * The worker finds the candidate pairs and saves them for the admin page.
  */
@@ -102,7 +102,7 @@ export function aliasSuggestions(): Suggestion[] {
 	const rejected = new Set(db.select().from(schema.tagAliasReject).all().map((r) => `${r.a} ${r.b}`));
 	const best = new Map<string, Suggestion & { score: number }>();
 	for (const r of rows) {
-		const score = r.shared / Math.min(r.na, r.nb);
+		const score = r.shared / Math.max(r.na, r.nb); // max, not min: a subset (A only on some B pictures) scores low
 		const [a, b] = [r.a, r.b].sort();
 		const key = `${a} ${b}`;
 		if (score < MIN_SCORE || rejected.has(key) || withAliases([a]).includes(b)) continue;
